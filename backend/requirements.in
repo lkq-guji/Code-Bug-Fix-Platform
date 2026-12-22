@@ -1,0 +1,9 @@
+# 应用与接口模型（Python 3.11）
+fastapi>=0.115,<1
+pydantic>=2.10,<3
+pydantic-settings>=2.7,<3
+uvicorn>=0.34,<1
+
+# pytest 运行集成测试，httpx 直接连接隔离的 ASGI 应用
+pytest>=8,<10
+httpx>=0.28,<1

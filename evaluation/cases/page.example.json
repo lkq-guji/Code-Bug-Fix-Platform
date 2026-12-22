@@ -1,0 +1,13 @@
+{
+  "case_id": "example-page",
+  "snapshot": {
+    "repo_id": "repo_example",
+    "revision": "1111111111111111111111111111111111111111",
+    "index_id": "index_example",
+    "scope_id": "scope_example"
+  },
+  "allowed_paths": ["app/services/page.py"],
+  "profile": "page",
+  "issue": "请求第二页时重复显示第一页的数据。",
+  "expected": "页码从 1 开始，每页 10 条时第二页的偏移量应为 10。"
+}

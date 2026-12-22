@@ -1,0 +1,41 @@
+# 本机配置、凭据和开发工具
+.env
+.env.*
+!.env.example
+*.local
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python 虚拟环境、缓存和覆盖率
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+*.egg-info/
+
+# 前端构建、临时文件
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+
+# 运行数据仅留在本机
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+/backend/var/
+.worktrees/
+worktrees/
+artifacts/
+target-repos/
+/evaluation/reference/*
+!/evaluation/reference/README.md
