@@ -19,9 +19,11 @@ class RequestIdMiddleware:
     """在路由匹配前生成请求编号，防止客户端伪造或复用服务端标识。"""
 
     def __init__(self, app: ASGIApp) -> None:
+        """保存后续 ASGI 应用，由中间件为每个 HTTP 请求分配追踪号。"""
         self.app = app  # 下一层应用
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """读取请求上下文，包装响应发送函数，保持接收函数不变。"""
         # 生命周期事件等非 HTTP 消息不需要请求头。
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -34,6 +36,9 @@ class RequestIdMiddleware:
             """只在发送响应头时写入一次请求标识。"""
             if message["type"] == "http.response.start":
                 message.setdefault("headers", []).append((b"x-request-id", request_id.encode("ascii")))
+                # 会话、预览源码和接口结果不进入浏览器或代理的持久缓存。
+                if scope["path"].startswith("/api/"):
+                    message["headers"].append((b"cache-control", b"no-store"))
             await send(message)
 
         await self.app(scope, receive, send_with_id)
@@ -70,6 +75,10 @@ def install_error_handlers(app: FastAPI) -> None:
         field = ".".join(str(part) for part in location[1:])
         if location == ("query", "format"):
             return failure(request, ApiError(422, "FORMAT_INVALID", "格式仅支持 json 或 md", field=field))
+        if location in (("body", "relative_path"), ("body", "module")):
+            return failure(request, ApiError(
+                422, "VALIDATION_ERROR", "请填写授权范围内的相对目录，不能使用绝对路径或上级目录", field=field,
+            ))
         return failure(request, ApiError(422, "VALIDATION_ERROR", "请求参数校验失败", field=field))
 
     @app.exception_handler(HTTPException)

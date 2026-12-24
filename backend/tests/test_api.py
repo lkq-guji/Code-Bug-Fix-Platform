@@ -1,6 +1,7 @@
 """通过真实的 FastAPI 入口验证联调契约，所有数据库操作都在临时目录内完成。"""
 
 from contextlib import closing
+from secrets import token_urlsafe
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -25,7 +26,7 @@ def anyio_backend():
 @pytest.fixture
 async def client(tmp_path):
     """启动应用生命周期，禁用测试客户端向外抛出异常以验证实际错误信封。"""
-    app = create_app(Settings(db_path=tmp_path / "test.sqlite3"))
+    app = create_app(Settings(db_path=tmp_path / "test.sqlite3", accounts_path=tmp_path / "accounts.json"))
 
     @app.get("/_test/unexpected")
     def unexpected():
@@ -34,7 +35,8 @@ async def client(tmp_path):
 
     async with app.router.lifespan_context(app):
         transport = ASGITransport(app=app, raise_app_exceptions=False)
-        async with AsyncClient(transport=transport, base_url="http://test") as http:
+        origin = "http://127.0.0.1:8000"
+        async with AsyncClient(transport=transport, base_url=origin, headers={"Origin": origin}) as http:
             yield http
 
 
@@ -69,6 +71,12 @@ async def test_handoff_routes(client):
         "api_07", "api_08", "api_10", "api_15",
     }
     assert "202" in operations["api_07"]["responses"]
+    # 文档里必须能看到真实调用所需的两个请求头，避免把鉴权失败误判为参数错误。
+    for code in ("api_01", "api_02", "api_03"):
+        headers = {p["name"] for p in operations[code]["parameters"] if p["in"] == "header" and p["required"]}
+        assert {"X-CSRF-Token", "Idempotency-Key"} <= headers
+    assert operations["api_01"]["x-stage"] == operations["api_11"]["x-stage"] == "active"
+    assert operations["api_02"]["x-stage"] == operations["api_12"]["x-stage"] == "partial"
     assert "text/markdown" in operations["api_10"]["responses"]["200"]["content"]
 
     # 请求字段合法，当前阶段只验证路由是否可达。
@@ -86,8 +94,14 @@ async def test_validation_rejects_unsafe_input(client):
     assert extra.status_code == 422
     assert "private-test-data" not in extra.text
     repository = {"root_key": "course", "relative_path": "../outside", "ref": "main"}
-    invalid = await client.post("/api/v1/repositories", json=repository, headers=HEADERS)
+    # 匿名请求应先被身份校验拒绝；登录之后再独立验证原有的路径格式约束。
+    anonymous = await client.post("/api/v1/repositories", json=repository, headers=HEADERS)
+    assert anonymous.status_code == 401
+    login = await client.post("/api/v1/sessions/setup", json={"username": "owner", "password": token_urlsafe(18)})
+    auth = {**HEADERS, "X-CSRF-Token": login.json()["data"]["csrf_token"]}
+    invalid = await client.post("/api/v1/repositories", json=repository, headers=auth)
     assert invalid.status_code == 422
+    assert invalid.json()["error"]["field"] == "relative_path"
     malformed = await client.post(RUN_PATH, headers={**HEADERS, "Content-Type": "application/json"}, content="{")
     assert malformed.status_code == 400
 

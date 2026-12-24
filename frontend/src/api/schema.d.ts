@@ -236,6 +236,60 @@ export interface components {
             stack?: string | null;
         };
         /**
+         * Credentials
+         * @description 登录和首次建号共用的输入结构，避免口令出现在对象的日志表示中。
+         */
+        Credentials: {
+            /**
+             * Username
+             * @description 本机用户名，使用字母、数字、下划线或短横线
+             */
+            username: string;
+            /**
+             * Password
+             * Format: password
+             * @description 本机口令，8 至 256 个字符
+             */
+            password: string;
+        };
+        /**
+         * Definition
+         * @description 限定名和定义行号共同区分嵌套定义及同名符号。
+         */
+        Definition: {
+            /**
+             * Kind
+             * @description 符号类别
+             * @enum {string}
+             */
+            kind: "class" | "function" | "method" | "import";
+            /**
+             * Name
+             * @description 定义名或单条导入语句
+             */
+            name: string;
+            /**
+             * Qualified Name
+             * @description 含父类及外层函数的限定名
+             */
+            qualified_name: string;
+            /**
+             * Line Start
+             * @description 起始行，包含装饰器
+             */
+            line_start: number;
+            /**
+             * Line End
+             * @description 结束行，含该行
+             */
+            line_end: number;
+            /**
+             * Definition Line
+             * @description 实际定义所在行，用于点击跳转
+             */
+            definition_line: number;
+        };
+        /**
          * ErrorDetail
          * @description 前端按稳定的错误码分流，提示文字仅供展示。
          */
@@ -276,6 +330,29 @@ export interface components {
             error: components["schemas"]["ErrorDetail"];
         };
         /**
+         * FilePreview
+         * @description 只读文件内容，不包含本机路径、模型推断或调用关系。
+         */
+        FilePreview: {
+            /** @description 已验证的文件标识和访问范围 */
+            file: components["schemas"]["SourceEntry"];
+            /**
+             * Content
+             * @description 保留源文件换行的解码文本
+             */
+            content: string;
+            /**
+             * Encoding
+             * @description 文件原编码
+             */
+            encoding: string;
+            /**
+             * Symbols
+             * @description 单文件的类、函数和导入列表
+             */
+            symbols: components["schemas"]["Definition"][];
+        };
+        /**
          * HealthStatus
          * @description 仅展示应用与数据库的状态，隐藏本地文件位置。
          */
@@ -309,10 +386,10 @@ export interface components {
             table_count: number;
         };
         /**
-         * IndexDetail
-         * @description API-11 索引详情，基线仅在就绪后可用。
+         * IndexProgress
+         * @description API-11 展示登记信息和真实阻塞原因。
          */
-        IndexDetail: {
+        IndexProgress: {
             /**
              * Index Id
              * @description 轮询使用的编号
@@ -344,6 +421,26 @@ export interface components {
              * @description 已处理文件数
              */
             file_count: number;
+            /**
+             * Repo Id
+             * @description 当前快照编号
+             */
+            repo_id: string;
+            /**
+             * Module
+             * @description 模块相对路径
+             */
+            module: string;
+            /**
+             * Profile
+             * @description 授权测试配置
+             */
+            profile: string;
+            /**
+             * Blocker
+             * @description 完整索引暂不可用的原因
+             */
+            blocker: string | null;
         };
         /**
          * IndexReceipt
@@ -392,6 +489,22 @@ export interface components {
              * @description 未经舍入的商，分母为零时返回 null
              */
             readonly value: number | null;
+        };
+        /**
+         * ModuleOption
+         * @description 目录中的 Python 生产源码数量，允许以父目录作为模块。
+         */
+        ModuleOption: {
+            /**
+             * Path
+             * @description 相对仓库根的目录
+             */
+            path: string;
+            /**
+             * Count
+             * @description 包含下级目录在内的候选生产文件数
+             */
+            count: number;
         };
         /**
          * NodeComparison
@@ -456,6 +569,36 @@ export interface components {
              * @description 有明确位置时填写行号
              */
             line?: number | null;
+        };
+        /**
+         * Preview
+         * @description 预览可访问的文件及本次实际完成的解析统计。
+         */
+        Preview: {
+            /** @description 冻结范围和完整索引状态 */
+            scope: components["schemas"]["IndexProgress"];
+            /** @description 绑定的原始提交 */
+            snapshot: components["schemas"]["SnapshotRef"];
+            /**
+             * Files
+             * @description 选定模块、只读测试和配置文件
+             */
+            files: components["schemas"]["SourceEntry"][];
+            /**
+             * Parsed
+             * @description 解析成功的许可 Python 源码数
+             */
+            parsed: number;
+            /**
+             * Failed
+             * @description 解析存在异常的许可 Python 源码数
+             */
+            failed: number;
+            /**
+             * Outside
+             * @description 未纳入本次查看范围的其余条目数
+             */
+            outside: number;
         };
         /**
          * Publication
@@ -538,10 +681,10 @@ export interface components {
             ref: string;
         };
         /**
-         * Repository
-         * @description 工作区状态只作提示，所有操作绑定固定提交。
+         * RepositoryView
+         * @description API-01 登记后和重新打开快照时使用相同字段。
          */
-        Repository: {
+        RepositoryView: {
             /**
              * Repo Id
              * @description 仓库快照编号
@@ -557,6 +700,46 @@ export interface components {
              * @description 登记时是否有未提交改动
              */
             dirty: boolean;
+            /**
+             * Root Key
+             * @description 授权目录别名
+             */
+            root_key: string;
+            /**
+             * Relative Path
+             * @description Git 仓库的相对位置
+             */
+            relative_path: string;
+            /**
+             * Branch
+             * @description 当前工作区分支，分离 HEAD 时为空
+             */
+            branch: string | null;
+            /**
+             * File Count
+             * @description 提交树中的条目总数
+             */
+            file_count: number;
+            /**
+             * Test Count
+             * @description 按 pytest 命名约定识别的测试文件数
+             */
+            test_count: number;
+            /**
+             * Test Dirs
+             * @description 测试文件所在的目录
+             */
+            test_dirs: string[];
+            /**
+             * Suggested Profile
+             * @description 按仓库中已提交的测试入口建议
+             */
+            suggested_profile: string;
+            /**
+             * Modules
+             * @description 可选模块和生产源码数
+             */
+            modules: components["schemas"]["ModuleOption"][];
         };
         /**
          * RunDetail
@@ -633,6 +816,234 @@ export interface components {
              */
             profile: string;
         };
+        /**
+         * Sample
+         * @description 本机已存在示例仓库时提供真实的快捷入口。
+         */
+        Sample: {
+            /**
+             * Root Key
+             * @description 示例根别名
+             */
+            root_key: string;
+            /**
+             * Relative Path
+             * @description 示例的相对目录
+             */
+            relative_path: string;
+            /**
+             * Ref
+             * @description 演示固定版本
+             */
+            ref: string;
+            /**
+             * Module
+             * @description 推荐的核心模块
+             */
+            module: string;
+            /**
+             * Profile
+             * @description 推荐的测试配置
+             */
+            profile: string;
+        };
+        /**
+         * ScopeHandoff
+         * @description 双人联调时核对同一提交与许可清单，复用执行器约定的快照结构。
+         */
+        ScopeHandoff: {
+            /** @description 生成清单的本机快照，跨机器时以完整提交号核对版本 */
+            snapshot: components["schemas"]["Snapshot"];
+            /**
+             * Module
+             * @description 冻结的仓库相对模块目录
+             */
+            module: string;
+            /**
+             * Profile
+             * @description 双方约定的测试配置名
+             */
+            profile: string;
+            /**
+             * Allowed Paths
+             * @description 仅包含已授权的生产源码相对路径
+             */
+            allowed_paths: string[];
+        };
+        /**
+         * ScopeRef
+         * @description 打开旧范围时直接使用服务端标识，避免重新解析当前分支。
+         */
+        ScopeRef: {
+            /**
+             * Index Id
+             * @description 轮询使用的编号
+             */
+            index_id: string;
+            /**
+             * Scope Id
+             * @description 冻结的可写范围
+             */
+            scope_id: string;
+            /**
+             * Status
+             * @description 构建状态
+             * @enum {string}
+             */
+            status: "queued" | "building" | "ready" | "failed";
+            /**
+             * Repo Id
+             * @description 所属仓库快照
+             */
+            repo_id: string;
+            /**
+             * Module
+             * @description 冻结的模块相对路径
+             */
+            module: string;
+            /**
+             * Profile
+             * @description 登记的测试配置名
+             */
+            profile: string;
+        };
+        /**
+         * SessionInfo
+         * @description 页面据此显示角色和授权根，写请求将防伪串放入请求头。
+         */
+        SessionInfo: {
+            /**
+             * Username
+             * @description 本机用户名
+             */
+            username: string;
+            /**
+             * Role
+             * @description 角色
+             * @enum {string}
+             */
+            role: "maintainer" | "evaluator";
+            /**
+             * Roots
+             * @description 可用的仓库根别名
+             */
+            roots: string[];
+            /**
+             * Csrf Token
+             * @description 随本次登录生成的请求防伪串
+             */
+            csrf_token: string;
+        };
+        /**
+         * SetupState
+         * @description 仅说明是否需要建号和当前浏览器是否已登录，不公开账户清单。
+         */
+        SetupState: {
+            /**
+             * Needs Setup
+             * @description 本机尚无账户配置
+             */
+            needs_setup: boolean;
+            /**
+             * Signed In
+             * @description 当前 Cookie 对应的会话仍有效
+             */
+            signed_in: boolean;
+        };
+        /**
+         * Snapshot
+         * @description 一个索引对应一个提交及一份已冻结的修改许可清单。
+         */
+        Snapshot: {
+            /**
+             * Repo Id
+             * @description 已登记的仓库快照编号
+             */
+            repo_id: string;
+            /**
+             * Revision
+             * @description 完整提交号
+             */
+            revision: string;
+            /**
+             * Index Id
+             * @description 代码索引编号
+             */
+            index_id: string;
+            /**
+             * Scope Id
+             * @description 修改许可清单编号
+             */
+            scope_id: string;
+        };
+        /**
+         * SnapshotRef
+         * @description 列表只使用本机别名和相对路径，绝对路径不出后端。
+         */
+        SnapshotRef: {
+            /**
+             * Repo Id
+             * @description 仓库快照编号
+             */
+            repo_id: string;
+            /**
+             * Revision
+             * @description Git 完整提交号
+             */
+            revision: string;
+            /**
+             * Dirty
+             * @description 登记时是否有未提交改动
+             */
+            dirty: boolean;
+            /**
+             * Root Key
+             * @description 授权目录别名
+             */
+            root_key: string;
+            /**
+             * Relative Path
+             * @description Git 仓库的相对位置
+             */
+            relative_path: string;
+        };
+        /**
+         * SourceEntry
+         * @description 文件标识由服务端按索引和相对路径生成，不允许客户端指定读取路径。
+         */
+        SourceEntry: {
+            /**
+             * File Id
+             * @description 排除项没有可读取的标识
+             */
+            file_id: string | null;
+            /**
+             * Path
+             * @description 快照相对路径
+             */
+            path: string;
+            /**
+             * Access
+             * @description 许可源码、只读上下文或排除项
+             * @enum {string}
+             */
+            access: "source" | "readonly" | "excluded";
+            /**
+             * Reason
+             * @description 权限分类或排除原因
+             */
+            reason: string;
+            /**
+             * Size
+             * @description Git 对象字节数
+             */
+            size: number;
+            /**
+             * Error
+             * @description 解析错误及行号，文件内容仍可查看
+             */
+            error?: string | null;
+        };
         /** Success[AttemptDetail] */
         Success_AttemptDetail_: {
             /**
@@ -653,6 +1064,16 @@ export interface components {
             /** @description 对应接口的业务内容 */
             data: components["schemas"]["AttemptReceipt"];
         };
+        /** Success[FilePreview] */
+        Success_FilePreview_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /** @description 对应接口的业务内容 */
+            data: components["schemas"]["FilePreview"];
+        };
         /** Success[HealthStatus] */
         Success_HealthStatus_: {
             /**
@@ -663,15 +1084,15 @@ export interface components {
             /** @description 对应接口的业务内容 */
             data: components["schemas"]["HealthStatus"];
         };
-        /** Success[IndexDetail] */
-        Success_IndexDetail_: {
+        /** Success[IndexProgress] */
+        Success_IndexProgress_: {
             /**
              * Request Id
              * @description 同一编号也通过 X-Request-Id 返回。
              */
             request_id: string;
             /** @description 对应接口的业务内容 */
-            data: components["schemas"]["IndexDetail"];
+            data: components["schemas"]["IndexProgress"];
         };
         /** Success[IndexReceipt] */
         Success_IndexReceipt_: {
@@ -683,6 +1104,16 @@ export interface components {
             /** @description 对应接口的业务内容 */
             data: components["schemas"]["IndexReceipt"];
         };
+        /** Success[Preview] */
+        Success_Preview_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /** @description 对应接口的业务内容 */
+            data: components["schemas"]["Preview"];
+        };
         /** Success[Publication] */
         Success_Publication_: {
             /**
@@ -693,15 +1124,15 @@ export interface components {
             /** @description 对应接口的业务内容 */
             data: components["schemas"]["Publication"];
         };
-        /** Success[Repository] */
-        Success_Repository_: {
+        /** Success[RepositoryView] */
+        Success_RepositoryView_: {
             /**
              * Request Id
              * @description 同一编号也通过 X-Request-Id 返回。
              */
             request_id: string;
             /** @description 对应接口的业务内容 */
-            data: components["schemas"]["Repository"];
+            data: components["schemas"]["RepositoryView"];
         };
         /** Success[RunDetail] */
         Success_RunDetail_: {
@@ -722,6 +1153,36 @@ export interface components {
             request_id: string;
             /** @description 对应接口的业务内容 */
             data: components["schemas"]["RunReceipt"];
+        };
+        /** Success[ScopeHandoff] */
+        Success_ScopeHandoff_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /** @description 对应接口的业务内容 */
+            data: components["schemas"]["ScopeHandoff"];
+        };
+        /** Success[SessionInfo] */
+        Success_SessionInfo_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /** @description 对应接口的业务内容 */
+            data: components["schemas"]["SessionInfo"];
+        };
+        /** Success[SetupState] */
+        Success_SetupState_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /** @description 对应接口的业务内容 */
+            data: components["schemas"]["SetupState"];
         };
         /** Success[SuiteReceipt] */
         Success_SuiteReceipt_: {
@@ -792,6 +1253,16 @@ export interface components {
             request_id: string;
             /** @description 对应接口的业务内容 */
             data: components["schemas"]["TaskVersion"];
+        };
+        /** Success[Workspace] */
+        Success_Workspace_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /** @description 对应接口的业务内容 */
+            data: components["schemas"]["Workspace"];
         };
         /**
          * SuiteCase
@@ -1068,6 +1539,31 @@ export interface components {
              * @description 单调递增的任务版本
              */
             version: number;
+        };
+        /**
+         * Workspace
+         * @description 用户可见的工作区，仅返回已授权的记录。
+         */
+        Workspace: {
+            /**
+             * Profiles
+             * @description 测试配置名与中文说明
+             */
+            profiles: {
+                [key: string]: string;
+            };
+            /**
+             * Repositories
+             * @description 按登记顺序倒排的快照
+             */
+            repositories: components["schemas"]["SnapshotRef"][];
+            /**
+             * Scopes
+             * @description 可再次打开的模块
+             */
+            scopes: components["schemas"]["ScopeRef"][];
+            /** @description 可用的 TiTiler 样本，未准备时为空 */
+            sample: components["schemas"]["Sample"] | null;
         };
     };
     responses: never;

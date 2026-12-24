@@ -9,10 +9,16 @@ anyio==4.16.0
     #   fastapi
     #   httpx
     #   starlette
+argon2-cffi==25.1.0
+    # via -r requirements.in
+argon2-cffi-bindings==26.2.0
+    # via argon2-cffi
 certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
+cffi==2.1.1
+    # via argon2-cffi-bindings
 click==8.5.1
     # via uvicorn
 colorama==0.4.6 ; sys_platform == 'win32'
@@ -39,6 +45,8 @@ packaging==26.4
     # via pytest
 pluggy==1.7.0
     # via pytest
+pycparser==3.12 ; implementation_name != 'PyPy'
+    # via cffi
 pydantic==2.14.4
     # via
     #   -r requirements.in
@@ -56,6 +64,10 @@ python-dotenv==1.2.4
     # via pydantic-settings
 starlette==1.11.2
     # via fastapi
+tree-sitter==0.25.2
+    # via -r requirements.in
+tree-sitter-python==0.25.0
+    # via -r requirements.in
 typing-extensions==4.16.0
     # via
     #   anyio

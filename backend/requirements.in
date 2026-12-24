@@ -4,6 +4,11 @@ pydantic>=2.10,<3
 pydantic-settings>=2.7,<3
 uvicorn>=0.34,<1
 
+# 本地口令验证与固定快照的 Python 语法树
+argon2-cffi>=23,<26
+tree-sitter>=0.25,<0.26
+tree-sitter-python>=0.25,<0.26
+
 # pytest 运行集成测试，httpx 直接连接隔离的 ASGI 应用
 pytest>=8,<10
 httpx>=0.28,<1

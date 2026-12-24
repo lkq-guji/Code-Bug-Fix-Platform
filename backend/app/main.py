@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from pydantic import Field
 
 from app import __version__
-from app.api import core, reports, runs
+from app.api import core, reports, runs, sessions
 from app.api.common import ERROR_RESPONSES, ApiError, get_db, success
 from app.api.errors import install_error_handlers
 from app.config import Settings
@@ -50,10 +50,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application = FastAPI(
         title="真实仓库智能缺陷定位与修复平台",
         version=__version__,
-        description="健康检查已接通 SQLite。带有预留标记的接口仅校验参数，合法请求返回 501。",
+        description="登记 Git 快照并预览 Python 结构。业务写入需同源登录、防伪串和幂等键。预留接口返回 501。",
         lifespan=lifespan,
     )
     application.state.settings = config
+    application.state.sessions = sessions.Sessions()  # 测试与本机服务互不共享登录态。
     install_error_handlers(application)
 
     # 健康检查与业务使用同一版本前缀，业务响应模型自动进入 OpenAPI。
@@ -63,7 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["工程状态"], summary="检查应用与数据库",
         responses={code: ERROR_RESPONSES[code] for code in (500, 503)},
     )
-    for module in (core, runs, reports):
+    for module in (sessions, core, runs, reports):
         router.include_router(module.router, responses=ERROR_RESPONSES)
     application.include_router(router)
     return application
