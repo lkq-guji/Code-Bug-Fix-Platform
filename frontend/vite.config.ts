@@ -6,8 +6,9 @@ export default defineConfig(({ mode }) => {
   // 按当前模式读取前端公开配置，缺省时连接本机 FastAPI。
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const target = env.VITE_API_TARGET || 'http://127.0.0.1:8000'
-  // 保留接口、文档和规范的原始路径，页面与静态资源由 Vite 处理。
-  const proxy = { '/api/': target, '/docs': target, '/openapi.json': target }
+  // 保留用户访问页面时的 Host，后端才能按浏览器的 Origin 验证同源写请求。
+  const upstream = { target, changeOrigin: false }
+  const proxy = { '/api/': upstream, '/docs': upstream, '/openapi.json': upstream }
   return {
     plugins: [vue()], // 编译 Vue 单文件组件
     // 开发与构建预览仅监听本机，端口被占用时直接报错，保持联调地址固定。

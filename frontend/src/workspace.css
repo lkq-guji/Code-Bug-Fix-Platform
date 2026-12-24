@@ -1,0 +1,165 @@
+/* 复用接口联调台的蓝色主题，登录和文件页面使用同一组操作控件。 */
+:root { --ink: #142c4c; --tint: #edf3ff; --light: #f7f9fd; --edge: #d9e2ef; }
+button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
+button, select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .58; }
+button, input, select { font: inherit; color: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+button, a { transition: color .15s, background-color .15s, border-color .15s; }
+input:focus-visible, select:focus-visible, summary:focus-visible { outline-color: var(--focus); }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+summary { cursor: pointer; }
+.site-header { background: white; border-bottom: 1px solid var(--border); }
+.site-bar, .product, .account, .sections, .action, .center-note, .note, .input-box, .local-note,
+.work-title, .sample-title, .workspace-shell h2, .snapshot-summary span, .summary-head, .commit-ref {
+  display: flex; align-items: center;
+}
+.site-bar { width: min(1580px, 94%); margin: auto; min-height: 68px; gap: clamp(22px, 4vw, 74px); }
+.product { gap: 12px; }
+.product strong { font-size: 17px; letter-spacing: .01em; color: var(--ink); }
+.site-bar .brand { background: #173f8d; box-shadow: 0 2px 4px #203e8326; }
+.sections { gap: 23px; margin: 0; align-self: stretch; }
+.sections a { font-weight: 600; border-bottom: 3px solid transparent; padding: 3px 4px 0; }
+.sections a[aria-current] { color: var(--blue); border-color: var(--blue); }
+.account { margin-left: auto; gap: 9px; min-width: 0; }
+.account .username { max-width: 15ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.avatar { border-radius: 50%; background: var(--tint); color: var(--blue); font-weight: 700;
+  display: grid; place-items: center; height: 31px; width: 31px; }
+.account small { color: var(--muted); padding: 2px 6px; background: #f2f5f9; border-radius: 4px; }
+.icon-btn { color: var(--muted); border-radius: 6px; min-width: 31px; height: 31px; }
+.icon-btn:hover { color: var(--blue); background: var(--tint); }
+.icon-btn svg { width: 16px; height: 16px; }
+.api-links { margin-left: 16px; gap: 16px; }
+.reserved.active { color: #047455; background: #e1f6ec; }
+.reserved.partial { color: #2354b7; background: var(--tint); }
+.action { min-height: 38px; padding: 0 15px; gap: 8px; border-radius: 8px; background: white; color: #344e71;
+  border: 1px solid #cfd9e7; font-weight: 600; box-shadow: 0 1px 2px #0b245405; }
+.action:hover:enabled { background: #f6f9ff; color: var(--blue); border-color: #99b6e5; }
+.action.primary { width: 100%; border-color: #214eb0; background: var(--blue); color: white;
+  min-height: 44px; box-shadow: 0 3px 7px #254fb21a; }
+.action.primary:hover:enabled { background: #1b439c; border-color: #1b439c; color: white; }
+.center-note, .note, .local-note, .minor, .field small, .nothing p { color: var(--muted); font-size: 13px; }
+.center-note { justify-content: center; gap: 10px; min-height: 170px; padding: 18px; flex-wrap: wrap; }
+.note, .local-note { gap: 6px; font-size: 13px; }
+.notice { display: flex; align-items: flex-start; gap: 8px; background: #edf3ff;
+  padding: 12px 14px; border-radius: 8px; color: #2f5186; margin: 0 0 18px; font-size: 13px; overflow-wrap: anywhere; }
+.notice svg { margin-top: 2px; }
+.danger, .login-notice { color: #a72935; background: #fff0ef; }
+.caution { color: #91520b; background: #fff3db; }
+.field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 20px; }
+.field, .field-label { font-weight: 600; font-size: 14px; color: #263e5f; }
+.field small { font-weight: 400; }
+.input-box, .field > input, .field select { height: 43px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid #cdd8e8; width: 100%; min-width: 0; background: #fff; color: var(--ink); font-weight: 400; }
+.input-box { gap: 10px; color: #657a98; }
+.input-box input { height: 100%; min-width: 0; flex: 1; border: none; background: none;
+  padding: 0; margin: 0; color: var(--ink); outline: none; }
+.input-box .icon-btn { margin-right: -7px; }
+.input-box:focus-within, .field > input:focus, .field select:focus { border-color: var(--focus);
+  box-shadow: 0 0 0 3px #2452ba14; outline: none; }
+input::placeholder { color: #75869d; }
+
+/* 首次创建维护者和普通登录均为本机操作。左侧图形不表示已连接远端服务。 */
+.welcome { min-height: calc(100dvh - 69px); padding: 40px 22px; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 48% 38%, #e3edff 0, #f3f6fb 65%); }
+.welcome-panel { width: min(906px, 100%); display: grid; grid-template-columns: 47% 53%; overflow: hidden;
+  border: 1px solid var(--edge); border-radius: 20px; background: white;
+  box-shadow: 0 16px 45px #32486d12, 0 4px 12px #32486d08; }
+.illustration { padding: 36px 32px 46px; display: flex; justify-content: center; flex-direction: column;
+  color: white; background: radial-gradient(ellipse at 64% 29%, #2759b2, #14366f 78%); }
+.illustration svg { width: 100%; height: auto; margin-bottom: 12px; }
+.illustration strong { margin: 0 0 6px 13px; font-size: 25px; }
+.illustration p { margin-left: 13px; color: #d6e5ff; }
+.login { min-width: 0; align-self: center; padding: clamp(28px, 5vw, 60px); }
+.login h1 { font-size: 26px; letter-spacing: .01em; }
+.login > p { color: var(--muted); margin: 10px 0 30px; }
+.login label[for] { margin: 0 0 7px; }
+.login .action { margin-top: 28px; }
+.login-notice { margin-top: 12px; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
+.local-note { margin-top: 20px; justify-content: center; }
+
+/* 登记与历史分栏，确认模块时交换宽窄列。 */
+.workspace-shell { max-width: 1220px; width: 92%; margin: 0 auto; padding-top: 34px; }
+.work-title { gap: 15px; margin-bottom: 24px; }
+.work-title p { margin-top: 8px; color: var(--muted); }
+.work-title .action { margin-left: auto; flex-shrink: 0; }
+.icon-btn.back { background: white; border: 1px solid var(--edge); height: 36px; min-width: 36px; }
+.back svg { height: 18px; width: 18px; }
+.workspace-columns { display: grid; grid-template-columns: minmax(330px, .9fr) minmax(0, 1.3fr); align-items: start; gap: 22px; }
+.workspace-columns.single { grid-template-columns: minmax(0, 1fr); }
+.history-column { display: grid; gap: 20px; min-width: 0; }
+.paper { min-width: 0; border-radius: 14px; border: 1px solid var(--border); background: white;
+  padding: 25px; box-shadow: 0 3px 10px #173e7306; }
+.paper h2 { margin: 0 0 21px; font-size: 18px; gap: 9px; }
+.paper h2 > svg { color: var(--blue); width: 20px; height: 20px; }
+.paper h2 small, .options small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.entry-form fieldset { margin-bottom: 22px; }
+.sample { padding: 18px; border: 1px solid #d6e5fc; background: #f3f7ff; border-radius: 10px; }
+.sample-title { gap: 8px; color: #163e85; font-weight: 700; font-size: 16px; }
+.sample-title code { margin-left: auto; color: #426097; font-weight: 400; font-size: 12px; }
+.sample p { font-size: 13px; margin: 7px 0 12px; color: #53698e; }
+.text-link { font-weight: 600; color: var(--blue); }
+.text-link:hover { color: var(--ink); }
+.nothing { min-height: 190px; display: flex; align-items: center; justify-content: center;
+  flex-direction: column; text-align: center; gap: 6px; }
+.nothing.compact { min-height: 140px; }
+.nothing > svg { padding: 13px; border-radius: 16px; background: var(--light); color: #6890bd;
+  width: 58px; height: 58px; margin-bottom: 8px; stroke-width: 1.5; }
+.record { width: 100%; padding: 15px 4px; border-top: 1px solid #e6ebf3;
+  justify-content: flex-start; gap: 12px; text-align: left; overflow-wrap: anywhere; }
+.record > svg:first-child { color: var(--blue); height: 19px; width: 19px; }
+.record > svg:last-child { color: #8198b7; margin-left: auto; }
+.record small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.record:hover:enabled { background: var(--hover); }
+.summary-head, .snapshot-summary span, .commit-ref { flex-wrap: wrap; gap: 7px; overflow-wrap: anywhere; }
+.summary-head { gap: 13px; font-size: 16px; }
+.snapshot-summary { padding: 18px 22px; margin-bottom: 20px; }
+.snapshot-summary span, .commit-ref, .snapshot-summary details { font-size: 13px; color: var(--muted); }
+.snapshot-summary details { margin-top: 6px; }
+.snapshot-summary details code { display: block; margin: 4px 0; overflow-wrap: anywhere; }
+.commit-ref { margin-top: 6px; }
+.choose-grid { grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr); }
+.options { position: relative; max-height: 370px; overflow: auto; margin-top: 12px; scrollbar-width: thin; }
+.options button { width: 100%; justify-content: flex-start; text-align: left; padding: 10px 12px;
+  border-radius: 6px; gap: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.options small { margin-left: auto; flex-shrink: 0; }
+.options button:hover:enabled { background: var(--hover); }
+.options button[aria-pressed=true] { background: #e8f0ff; font-weight: 600; color: var(--blue); }
+.chosen { font-size: 14px; display: block; margin-top: 7px; padding: 10px; overflow-wrap: anywhere;
+  background: var(--light); border-radius: 6px; }
+.selection .note { margin-top: 8px; }
+.selection label { margin-top: 22px; }
+@media (max-width: 920px) {
+  .site-bar { gap: 15px; flex-wrap: wrap; padding: 11px 0 0; }
+  .sections { order: 3; width: 100%; min-height: 40px; }
+  .sections a { padding: 0 4px 9px; }
+  .product strong { font-size: 16px; }
+  .account small { display: none; }
+  .workspace-columns { gap: 16px; }
+  .paper { padding: 19px; }
+}
+@media (max-width: 750px) {
+  .workspace-columns, .welcome-panel { grid-template-columns: minmax(0, 1fr); }
+  .welcome-panel { max-width: 450px; }
+  .welcome { padding: 28px 16px; min-height: auto; }
+  .illustration { display: none; }
+  .workspace-shell { width: calc(100% - 28px); padding-top: 22px; }
+  .work-title { gap: 10px; align-items: flex-start; margin-bottom: 18px; }
+  .work-title p { font-size: 13px; }
+  .work-title .action { padding: 0 9px; }
+  .account .username { display: none; }
+  .api-links { width: auto; margin: 0; }
+  .site-bar { width: calc(100% - 28px); gap: 11px; }
+  .product { gap: 8px; }
+  .product strong { font-size: 14px; letter-spacing: 0; }
+  .account { gap: 4px; }
+  .avatar { width: 26px; height: 26px; }
+  .options { max-height: 260px; }
+  .nothing, .nothing.compact { min-height: 130px; }
+}
+@media (max-width: 385px) {
+  .avatar { display: none; }
+  .product strong { font-size: 13px; }
+  .login { padding: 24px 20px; }
+  .api-links { order: 3; width: 100%; }
+}
