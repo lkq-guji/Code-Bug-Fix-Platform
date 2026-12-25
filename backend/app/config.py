@@ -21,8 +21,16 @@ class Settings(BaseSettings):
 
     db_path: Path = Field(default=Path("var/platform.sqlite3"), description="平台数据库位置")
     port: int = Field(default=8000, ge=1, le=65535, description="本机 HTTP 端口")
+    runner_config: Path = Field(
+        default=Path("var/runner/config.json"),
+        description="受信的执行器 JSON 配置；文件不存在时视为尚未登记根目录和测试配置",
+    )
+    runner_data_dir: Path = Field(
+        default=Path("var/runner"),
+        description="工作树、脱敏日志和测试结果等库外制品目录",
+    )
 
-    @field_validator("db_path")
+    @field_validator("db_path", "runner_config", "runner_data_dir")
     @classmethod
     def resolve_db_path(cls, value: Path) -> Path:
         """相对路径以应用目录为起点，绝对路径可用于测试隔离。"""

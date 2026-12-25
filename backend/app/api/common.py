@@ -69,6 +69,11 @@ def reserved(owner: Literal["core", "runner"]) -> dict[str, str]:
     return {"x-owner": owner, "x-stage": "reserved"}
 
 
+def implemented(owner: Literal["core", "runner"]) -> dict[str, str]:
+    """业务路由接入真实持久化或执行逻辑后更新联调页的阶段标识。"""
+    return {"x-owner": owner, "x-stage": "implemented"}
+
+
 def pending() -> NoReturn:
     """未接入业务时禁止写入数据或返回模拟成功。"""
     raise ApiError(501, "NOT_IMPLEMENTED", "接口契约已登记，业务模块待接入")
