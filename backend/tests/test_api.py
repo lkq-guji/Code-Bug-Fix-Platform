@@ -71,10 +71,11 @@ async def test_handoff_routes(client):
     assert "202" in operations["api_07"]["responses"]
     assert "text/markdown" in operations["api_10"]["responses"]["200"]["content"]
 
-    # 请求字段合法，当前阶段只验证路由是否可达。
+    # 验证评测路由已接入真实数据库；不存在的轮次必须明确返回 ATTEMPT_UNKNOWN。
     response = await client.post(RUN_PATH, json=RUN_BODY, headers=HEADERS)
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "ATTEMPT_UNKNOWN"
+    assert all(operations[key]["x-stage"] == "implemented" for key in ("api_07", "api_08", "api_10", "api_15"))
 
 
 async def test_validation_rejects_unsafe_input(client):

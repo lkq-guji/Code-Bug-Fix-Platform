@@ -13,6 +13,8 @@ from app.api.common import ERROR_RESPONSES, ApiError, get_db, success
 from app.api.errors import install_error_handlers
 from app.config import Settings
 from app.domain.common import Contract, Success
+from app.runner.runtime import RunnerRuntime
+from app.runner.service import recover_runtime
 from app.storage import initialize_database, schema_status
 
 
@@ -37,15 +39,20 @@ def health(request: Request, db: Annotated[sqlite3.Connection, Depends(get_db)])
     ))
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, runner: RunnerRuntime | None = None) -> FastAPI:
     """注入独立配置可在临时数据库运行同一入口，导入模块不会写入磁盘。"""
     config = settings or Settings()
+    runtime = runner or RunnerRuntime.from_settings(config)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        """首次启动建表，后续启动只校验现有结构。"""
+        """首次启动建表；把上次进程遗留的运行标为中断，退出时等待后台任务。"""
         initialize_database(application.state.settings.db_path)
-        yield
+        recover_runtime(application.state.runner)
+        try:
+            yield
+        finally:
+            application.state.runner.shutdown(wait=True)
 
     application = FastAPI(
         title="真实仓库智能缺陷定位与修复平台",
@@ -54,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.settings = config
+    application.state.runner = runtime
     install_error_handlers(application)
 
     # 健康检查与业务使用同一版本前缀，业务响应模型自动进入 OpenAPI。

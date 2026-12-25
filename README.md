@@ -2,7 +2,7 @@
 
 本项目面向真实 Python 仓库，计划把模块索引、缺陷定位、人工确认、补丁校验和隔离回归串成可追溯的修复流程。
 
-**当前版本 0.1.0 供双人并行开发。** 联调工作台从 FastAPI 读取数据库健康状态和 15 个业务接口的实时定义。可以搜索接口、按职责筛选、查看参数和复制路径。业务接口已注册并执行入参校验，合法请求统一返回 `501 NOT_IMPLEMENTED`。登录、请求去重落库、模型调用、工作树执行与 PR 发布均待后续接入。首次运行无需令牌、模型或被测仓库。
+**当前版本 0.1.0 供双人并行开发。** 联调工作台从 FastAPI 读取数据库健康状态和 15 个业务接口的实时定义。可以搜索接口、按职责筛选、查看参数和复制路径。组长的仓库、索引、定位与发布接口仍返回 `501 NOT_IMPLEMENTED`；组员的 **API-07、08、10、15** 已接入真实 SQLite、请求键去重、受信配置、detached Git worktree、pytest 完整节点对照、超时回收与 JSON/Markdown 报告导出。登录、模型调用、真实仓库索引与 PR 发布仍待后续接入。首次运行健康检查和联调页无需令牌、模型或被测仓库；实际启动隔离测试前须按 [执行器联调说明](evaluation/README.md)登记本机受信配置。
 
 ## 从新克隆启动
 
@@ -58,6 +58,8 @@ npm.cmd run dev
 | --- | --- | --- |
 | `PLATFORM_DB_PATH` | `var/platform.sqlite3` | 相对路径以 `backend` 为起点，也支持绝对路径 |
 | `PLATFORM_PORT` | `8000` | `python -m app` 监听的本机端口 |
+| `PLATFORM_RUNNER_CONFIG` | `var/runner/config.json` | 受信仓库根目录与测试配置别名映射；文件不存在时不会自行猜测路径 |
+| `PLATFORM_RUNNER_DATA_DIR` | `var/runner` | 隔离工作树、库外制品、探针结果和清理记录的本地目录 |
 | `VITE_API_TARGET` | `http://127.0.0.1:8000` | Vite 将 `/api/`、`/docs` 和 `/openapi.json` 转到该地址，端口应与后端一致 |
 
 前端端口被占用时可用 `npm.cmd run dev -- --port 5174`。本地配置、真实标注、目标仓库、虚拟环境、数据库与运行制品不提交。`VITE_` 变量会暴露给浏览器，只放公开配置。
@@ -93,7 +95,7 @@ npm.cmd run dev
 '{"patch_id":"p1","profile":"page"}' | curl.exe -i -H "Content-Type: application/json" -H "Idempotency-Key: run-a1-001" --data-binary "@-" http://127.0.0.1:8000/api/v1/attempts/a1/runs
 ```
 
-当前应返回 `501 NOT_IMPLEMENTED`。去掉请求键应返回 `422 VALIDATION_ERROR`。这两次请求均不会执行补丁。
+默认空库中不存在 `a1`，当前返回 `404 ATTEMPT_UNKNOWN`；去掉请求键返回 `422 VALIDATION_ERROR`。这两次请求均不会执行补丁。可执行的真实练习样本与完整配置格式见 [执行器联调说明](evaluation/README.md)。
 
 ## 测试与契约更新
 
@@ -103,6 +105,7 @@ npm.cmd run dev
 Push-Location -LiteralPath .\backend
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe tests\runner\run_demo.py --output var\practice-evidence
 Pop-Location
 Push-Location -LiteralPath .\frontend
 npm.cmd run api:check
