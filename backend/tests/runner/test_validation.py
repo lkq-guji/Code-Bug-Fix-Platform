@@ -146,7 +146,8 @@ def test_target_range_mismatch_is_rejected(tmp_path):
 
 
 @pytest.mark.parametrize("exit_code", [130, 3221225786])
-def test_interrupted_git_status_rechecks_original_patch(tmp_path, monkeypatch, exit_code):
+@pytest.mark.parametrize("operation", ["status", "--check"])
+def test_interrupted_git_rechecks_original_patch(tmp_path, monkeypatch, exit_code, operation):
     """模拟一次控制台中断，第二次必须在新副本中完整检查同一补丁。"""
     from subprocess import CompletedProcess
     from app.runner import validation
@@ -156,7 +157,7 @@ def test_interrupted_git_status_rechecks_original_patch(tmp_path, monkeypatch, e
     directories = []
 
     def interrupted(path, args, **kwargs):
-        if "status" in args:
+        if operation in args and "apply" not in args:
             directories.append(path)
             if len(directories) == 1:
                 return CompletedProcess(args, exit_code, b"", b"")

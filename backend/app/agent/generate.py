@@ -157,11 +157,21 @@ def recheck(service, runtime, aid, key):
     if key.lookup(db):
         return receipt(db, aid)
     latest = db.execute("SELECT max(seq) FROM attempts WHERE task_id=?", (row["task_id"],)).fetchone()[0]
-    require(task["status"] == row["status"] == "rejected" and row["seq"] == latest and not row["patch_id"],
+    # 旧版在生成期间重启后会留下 interrupted / failed 的已保存差异。
+    state = (task["status"], row["status"])
+    require(state in {("rejected", "rejected"), ("interrupted", "failed")}
+            and row["seq"] == latest and not row["patch_id"],
             "任务已变化，请刷新后查看最新一轮")
     saved = attempt(service, runtime, aid)
     failed = [item for item in saved.checks if not item.passed]
-    require(saved.diff and failed and all(item.name in {"worktree", "cleanup"} for item in failed),
+    legacy = any(item.name == "cleanup" for item in failed)
+    def retryable(item):
+        if item.name in {"worktree", "cleanup"}:
+            return True
+        return (legacy and item.name == "actual_diff" and item.line is None
+                and item.message == "应用后的差异未通过空白检查")
+
+    require(saved.diff and not saved.runs and failed and all(retryable(item) for item in failed),
             "仅临时副本检查中断时可以重新检查原补丁")
     index = task["index_id"]
     _, repo = service.registered(index)
@@ -180,12 +190,12 @@ def recheck(service, runtime, aid, key):
 
     def save():
         require(db.execute("""UPDATE tasks SET status=?,version=version+1,finished_at=?
-                              WHERE task_id=? AND version=? AND status='rejected'""",
-                           (status, None if passed else utc_now(), row["task_id"], task["version"])).rowcount)
+                              WHERE task_id=? AND version=? AND status=?""",
+                           (status, None if passed else utc_now(), row["task_id"], task["version"], task["status"])).rowcount)
         require(db.execute("""UPDATE attempts SET status=?,patch_id=?,checks=?
-                              WHERE attempt_id=? AND status='rejected' AND patch_id IS NULL""",
+                              WHERE attempt_id=? AND status=? AND patch_id IS NULL""",
                            (status, result.patch_id if passed else None,
-                            json.dumps([c.model_dump() for c in checks]), aid)).rowcount)
+                            json.dumps([c.model_dump() for c in checks]), aid, row["status"])).rowcount)
         event(db, row["task_id"], key.actor, status, f"第 {row['seq']} 轮原补丁重新检查")
         return aid
 

@@ -509,6 +509,13 @@ export interface components {
              */
             table_count: number;
         };
+        /** HistoryChange */
+        HistoryChange: {
+            /** Version */
+            version: number;
+            /** Deleted */
+            deleted: boolean;
+        };
         /**
          * IndexProgress
          * @description API-11 展示登记信息和真实阻塞原因。
@@ -1537,6 +1544,19 @@ export interface components {
             data: {
                 [key: string]: string;
             };
+        };
+        /** Success[str] */
+        Success_str_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /**
+             * Data
+             * @description 对应接口的业务内容
+             */
+            data: string;
         };
         /**
          * SuiteCase

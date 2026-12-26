@@ -213,13 +213,39 @@ def list_symbols(
 @router.get("/tasks", operation_id="api_13", summary="查询任务历史", openapi_extra=active)
 def list_tasks(
     request: Request, service: Service, repo_id: Identifier, page: Annotated[Pagination, Depends()], status: core.TaskStatus | None = None,
+    deleted: bool = False,
 ) -> Success[core.TaskPage]:
     """在指定仓库内分页查询任务，可按状态过滤。"""
     service.repository(repo_id)
     return success(request, workflow.paginate(service.db,
         """SELECT t.* FROM tasks t JOIN indexes_registry i USING(index_id)
-           WHERE repo_id=? AND (? IS NULL OR t.status=?) ORDER BY created_at DESC,task_id DESC""",
-        (repo_id, status, status), page, workflow.summary, core.TaskPage))
+           WHERE repo_id=? AND (? IS NULL OR t.status=?)
+           AND COALESCE((SELECT kind='history_delete' FROM events e WHERE e.task_id=t.task_id
+                         AND e.kind IN ('history_delete','history_restore')
+                         ORDER BY e.event_id DESC LIMIT 1), 0)=?
+           ORDER BY created_at DESC,task_id DESC""",
+        (repo_id, status, status, deleted), page, workflow.summary, core.TaskPage))
+
+
+@router.post("/tasks/{task_id}/history", summary="删除或恢复历史任务", openapi_extra=WRITE_HEADERS)
+def change_history(request: Request, service: Service, user: Maintainer, task_id: Identifier,
+                   body: core.HistoryChange, key: IdempotencyKey) -> Success[str]:
+    """只改变历史列表可见性，保留评测引用和本机撤销依据。"""
+    db = service.db
+    write = WriteKey.build(user.username, "history:"+task_id, key, body)
+    workflow.task_row(service, task_id)
+
+    def save():
+        row = workflow.task_row(service, task_id)
+        workflow.require(row["version"] == body.version, "任务已更新，请刷新历史记录后重试")
+        if body.deleted:
+            workflow.require(row["status"] not in {"locating", "generating", "testing", "cancelling"},
+                             "任务正在处理，请等待结束后再删除")
+        kind = "history_delete" if body.deleted else "history_restore"
+        workflow.event(db, task_id, user.username, kind, "从历史删除" if body.deleted else "恢复历史任务")
+        return task_id
+
+    return success(request, write.record(db, save))
 
 
 @router.post("/tasks/{task_id}/cancel", operation_id="api_14", summary="取消任务",

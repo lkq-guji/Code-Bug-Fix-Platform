@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inject, type Ref } from 'vue'
+import { Trash2, Undo2 } from '@lucide/vue'
 import examplePatch from '../alpha.diff?raw'
 import { computed, ref, onBeforeUnmount } from 'vue'
 import TestFeedback from './TestFeedback.vue'
@@ -92,6 +93,7 @@ function explain(candidate: M['Candidate']) {
 }
 
 function newTask() {
+  if (deleted.value) act('读取历史', () => list(false))
   reset()
   issue.value = expected.value = stack.value = ''
   modal.value?.scrollTo(0, 0)
@@ -101,10 +103,16 @@ const latest = computed(() => task.value?.attempts.at(-1)?.attempt_id)
 const current = computed(() => latest.value === attempt.value?.attempt_id)
 const blockedByGit = computed(() => {
   const failures = attempt.value?.checks.filter(item => !item.passed) || []
-  return attempt.value?.status === 'rejected' && !!attempt.value.diff && failures.length > 0
-    && failures.every(item => ['worktree','cleanup'].includes(item.name))
+  const saved = attempt.value
+  if (!saved?.diff || saved.patch_id || saved.runs.length || !failures.length) return false
+  const legacy = failures.some(item => item.name === 'cleanup')
+  return failures.every(item => ['worktree','cleanup'].includes(item.name)
+    || (legacy && item.name === 'actual_diff' && item.line == null && item.message === '应用后的差异未通过空白检查'))
 })
-const canRecheck = computed(() => current.value && task.value?.status === 'rejected' && blockedByGit.value)
+const canRecheck = computed(() => current.value && blockedByGit.value && (
+  (task.value?.status === 'rejected' && attempt.value?.status === 'rejected')
+  || (task.value?.status === 'interrupted' && attempt.value?.status === 'failed')
+))
 async function recheck() {
   await post('/attempts/'+latest.value+'/recheck', {})
   await openTask(task.value!.task_id)
@@ -125,14 +133,32 @@ async function progress() {
   emit('progress', value)
   return value
 }
-async function list() {
+const deleted = ref(false)
+function processing(row: M['TaskSummary']) {
+  return ['locating', 'generating', 'testing', 'cancelling'].includes(row.status)
+}
+
+async function changeHistory(row: M['TaskSummary']) {
+  const remove = !deleted.value
+  if (remove && !window.confirm(`删除这条历史任务？\n${row.issue.slice(0, 100)}\n任务编号 ${row.task_id.slice(0, 8)} · ${states[row.status]}\n可从「已删除」恢复。代码、测试和报告会保留。`)) return
+  await act(remove ? '正在删除' : '正在恢复', async () => {
+    await post('/tasks/'+row.task_id+'/history', {version: row.version, deleted: remove})
+    history.value = history.value.filter(item => item.task_id !== row.task_id)
+    if (task.value?.task_id === row.task_id) newTask()
+    if (!history.value.length) filter.value = ''
+  })
+}
+
+async function list(showDeleted = deleted.value) {
   const rows: M['TaskSummary'][] = []
   let cursor = '0'
   while (cursor) {
-    const page = await send<M['TaskPage']>('/tasks?repo_id='+scope.repo_id+'&limit=100&cursor='+cursor)
+    const page = await send<M['TaskPage']>('/tasks?repo_id='+scope.repo_id+'&deleted='+showDeleted+'&limit=100&cursor='+cursor)
     rows.push(...page.items.filter(row => row.index_id === scope.index_id))
     cursor = page.next_cursor || ''
   }
+  if (showDeleted !== deleted.value) filter.value = ''
+  deleted.value = showDeleted
   history.value = rows
 }
 function reset() {
@@ -291,11 +317,21 @@ onBeforeUnmount(() => window.clearTimeout(timer))
     <fieldset :disabled="!!busy">
       <aside>
         <UiButton v-if="canWrite" @click="newTask">新建任务</UiButton>
-        <h3>历史任务 · {{ history.length }}</h3>
-        <input v-if="history.length > 3" v-model="filter" aria-label="搜索历史任务" placeholder="搜索问题或状态" />
-        <p v-if="!visible.length">{{ history.length ? '没有匹配的任务' : '创建的任务会保存在这里。' }}</p>
-        <button v-for="h in visible" :key="h.task_id" class="record-link" :aria-current="h.task_id===task?.task_id"
-          @click="act('读取任务',()=>openTask(h.task_id))">{{ h.issue }}<small>{{ states[h.status] }} · {{ h.created_at.slice(0,10) }}</small></button>
+        <div class="history-title">
+          <h3>{{ deleted ? '已删除' : '历史任务' }} · {{ history.length }}</h3>
+          <button v-if="canWrite" @click="act('读取历史', () => list(!deleted))">{{ deleted ? '返回历史' : '已删除' }}</button>
+        </div>
+        <input v-if="history.length > 3 || filter" v-model="filter" aria-label="搜索历史任务" placeholder="搜索问题或状态" />
+        <p v-if="!visible.length">{{ history.length ? '没有匹配的任务' : deleted ? '暂无已删除任务' : '创建的任务会保存在这里。' }}</p>
+        <div v-for="h in visible" :key="h.task_id" class="history-item">
+          <button class="record-link" :aria-current="h.task_id===task?.task_id" :disabled="deleted"
+            @click="act('读取任务',()=>openTask(h.task_id))">{{ h.issue }}<small>{{ states[h.status] }} · {{ h.created_at.slice(0,10) }}</small></button>
+          <button v-if="canWrite" class="history-action" :class="{restore:deleted}" :disabled="!deleted && processing(h)"
+            :title="processing(h) ? '任务处理中，请等待结束' : (deleted ? '恢复任务' : '删除任务')"
+            :aria-label="(deleted ? '恢复任务 ' : '删除任务 ') + h.task_id.slice(0,8)" @click="changeHistory(h)">
+            <Undo2 v-if="deleted" /><Trash2 v-else />{{ deleted ? '恢复' : '删除' }}
+          </button>
+        </div>
       </aside>
       <section v-if="!task" key="new">
         <h2 v-if="scope.auto_profile">平台可以自动准备检查</h2>
@@ -531,7 +567,18 @@ summary { padding:6px 0; width:fit-content; }
 .generation p { flex:1; font-size:13px; margin:0; max-width:495px; }
 .generation .primary { min-height:44px; padding:0 22px; font-size:15px; border-radius:22px; }
 .record-link { background:white; line-height:1.55; }
+.history-title { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.history-title button { color:var(--accent); font-size:13px; }
+.history-item { position:relative; margin-bottom:10px; }
+.history-item .record-link { margin:0; padding-bottom:38px; }
+.history-item .record-link:disabled { opacity:1; cursor:default; }
 .record-link small { margin-bottom:0; }
+.history-action { position:absolute; bottom:4px; right:8px; display:flex; align-items:center;
+  gap:4px; padding:6px 8px; border-radius:6px; font-size:13px; color:#aa3838; }
+.history-action svg { width:15px; height:15px; }
+.history-action:hover:enabled { background:#ffe6e6; }
+.history-action.restore { color:#075cae; }
+.history-action.restore:hover { background:#e7f2ff; }
 aside input { margin-bottom:12px; }
 .retry { color:var(--warning); }
 

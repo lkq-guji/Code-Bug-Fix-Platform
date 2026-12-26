@@ -373,7 +373,7 @@ def _inspect_applied(
 
     raw_summary = run_git(worktree.path, ["-c", "core.quotepath=false", "diff", "--raw", "--no-renames", "--no-ext-diff", "--no-color"])
     if raw_summary.returncode != 0:
-        raise _Rejected("actual_diff", "无法读取临时副本实际差异", path=parsed.path)
+        raise _Rejected("worktree", f"Git 无法读取临时副本差异（退出码 {raw_summary.returncode}）", path=parsed.path)
     raw_lines = [line for line in raw_summary.stdout.decode("utf-8", "replace").splitlines() if line]
     if len(raw_lines) != 1 or "\t" not in raw_lines[0]:
         raise _Rejected("actual_diff", "实际差异不是单个修改文件", path=parsed.path)
@@ -384,7 +384,7 @@ def _inspect_applied(
 
     numstat = run_git(worktree.path, ["-c", "core.quotepath=false", "diff", "--numstat", "--no-renames", "--no-ext-diff", "--no-color"])
     if numstat.returncode != 0:
-        raise _Rejected("actual_diff", "无法核对实际增删行数", path=parsed.path)
+        raise _Rejected("worktree", f"Git 无法核对增删行数（退出码 {numstat.returncode}）", path=parsed.path)
     count_lines = [line for line in numstat.stdout.decode("utf-8", "replace").splitlines() if line]
     if len(count_lines) != 1:
         raise _Rejected("actual_diff", "实际差异行统计不唯一", path=parsed.path)
@@ -398,12 +398,14 @@ def _inspect_applied(
         raise _Rejected("actual_diff", "实际差异行数与解析结果不一致", path=parsed.path)
     whitespace = run_git(worktree.path, ["diff", "--check"])
     if whitespace.returncode != 0:
-        output = whitespace.stdout.decode("utf-8", "replace").splitlines()
-        line_match = re.search(r":(\d+):", output[0]) if output else None
-        raise _Rejected(
-            "actual_diff", "应用后的差异未通过空白检查", path=parsed.path,
-            line=int(line_match.group(1)) if line_match else None,
-        )
+        # Git 检出格式问题时返回 2 并给出行号。进程中断走临时副本重验。
+        location = re.search(rb":(\d+):", whitespace.stdout.split(b"\n", 1)[0])
+        if whitespace.returncode == 2 and location:
+            line = int(location.group(1))
+            raise _Rejected("actual_diff", f"第 {line} 行存在空白或冲突标记，请核对补丁",
+                            path=parsed.path, line=line)
+        raise _Rejected("worktree", f"Git 未完成差异检查（退出码 {whitespace.returncode}），请重新检查原补丁",
+                        path=parsed.path)
     checks.append(PatchCheck(name="actual_diff", passed=True, message="实际差异仅包含唯一目标文件的声明改动", path=parsed.path))
 
     updated = source_path.read_bytes()
@@ -531,7 +533,7 @@ def _validate_once(
                 if cleanup.cleaned:
                     checks.append(PatchCheck(name="cleanup", passed=True, message="校验工作树已释放"))
                 else:
-                    checks.append(PatchCheck(name="cleanup", passed=False, message="校验工作树清理失败，已登记残留"))
+                    checks.append(PatchCheck(name="cleanup", passed=False, message=f"临时副本清理未完成（{cleanup.reason}），请重新检查原补丁"))
         except RunnerError as exc:
             checks.append(PatchCheck(name="worktree", passed=False, message=exc.message, path=parsed.path))
 

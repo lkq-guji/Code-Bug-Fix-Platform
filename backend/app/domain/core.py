@@ -102,6 +102,11 @@ class TaskVersion(TaskReceipt):
     version: int = Field(ge=1, description="单调递增的任务版本")
 
 
+class HistoryChange(Contract):
+    version: int = Field(ge=1)
+    deleted: bool
+
+
 class TaskSummary(TaskVersion):
     """API-13 列表项。"""
 
