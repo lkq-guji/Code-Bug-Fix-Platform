@@ -147,10 +147,29 @@ def sign_in(request: Request, response: Response, body: Credentials, *, setup=Fa
         username=body.username, role=account.role, csrf_token=secrets.token_urlsafe(32),
         roots=[key for key in account.roots if key in settings.roots],
     )
+    return issue_session(request, response, info)
+
+
+def issue_session(request: Request, response: Response, info: SessionInfo) -> Success[SessionInfo]:
     sid = request.app.state.sessions.open(info, request.cookies.get(COOKIE))
     response.set_cookie(COOKIE, sid, httponly=True, samesite="strict",
                         path="/api/v1", secure=request.url.scheme == "https")
     return success(request, info)
+
+
+@router.post("/local", summary="打开本机单人工作区")
+def local_workspace(request: Request, response: Response) -> Success[SessionInfo]:
+    """仅供显式启用的单人服务使用。复用已有会话，避免新标签页使旧页面失效。"""
+    check_origin(request)
+    settings = request.app.state.settings
+    if not settings.local_workspace or not request.client or request.client.host not in {"127.0.0.1", "::1"}:
+        raise ApiError(403, "LOCAL_DISABLED", "请在本机 backend 目录通过 python -m app 启动单人工作区")
+    user = request.app.state.sessions.current(request.cookies.get(COOKIE, ""))
+    if user:
+        return success(request, user)
+    return issue_session(request, response, SessionInfo(
+        username="local", role="maintainer", roots=list(settings.roots), csrf_token=secrets.token_urlsafe(32),
+    ))
 
 
 @router.post("/setup", summary="首次创建本机维护者")

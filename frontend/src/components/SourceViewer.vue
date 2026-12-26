@@ -1,24 +1,30 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { EditorState } from '@codemirror/state'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, lineNumbers } from '@codemirror/view'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { python } from '@codemirror/lang-python'
 import { tags } from '@lezer/highlight'
 
-const props = defineProps<{ content: string; isPython: boolean; initialLine: number }>()
+
+const props = defineProps<{ content: string; isPython: boolean; initialLine: number; wrap: boolean }>()
 const emit = defineEmits<{ position: [number] }>()
 const host = ref<HTMLDivElement>()
 let view: EditorView | undefined // 每次切换文件创建独立视图。
 
+// 更改换行时仅重新配置这一项，不销毁光标、滚动位置或当前文件。
+const wrapping = new Compartment()
+const wrapMode = () => props.wrap ? EditorView.lineWrapping : []
+watch(() => props.wrap, () => view?.dispatch({ effects: wrapping.reconfigure(wrapMode()) }))
+
 // 代码由编辑器作为纯文本绘制，不把仓库内容送入 HTML 解析器。
 const syntax = HighlightStyle.define([
-  { tag: [tags.keyword, tags.modifier], color: '#7e369c' },
-  { tag: [tags.string, tags.special(tags.string)], color: '#067450' },
-  { tag: tags.comment, color: '#65798e', fontStyle: 'italic' },
-  { tag: [tags.function(tags.variableName), tags.definition(tags.variableName)], color: '#174eaf' },
-  { tag: [tags.typeName, tags.className, tags.number, tags.bool], color: '#a84c13' },
-  { tag: tags.operator, color: '#814990' },
+  { tag: [tags.keyword, tags.modifier], color: 'var(--keyword)' },
+  { tag: [tags.string, tags.special(tags.string)], color: 'var(--string)' },
+  { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
+  { tag: [tags.function(tags.variableName), tags.definition(tags.variableName)], color: 'var(--accent)' },
+  { tag: [tags.typeName, tags.className, tags.number, tags.bool], color: 'var(--warning)' },
+  { tag: tags.operator, color: 'var(--operator)' },
 ])
 
 /** 从目录、行号框及刷新恢复入口跳转时，共用 1 起算的行号。 */
@@ -38,6 +44,7 @@ onMounted(() => {
     parent: host.value,
     doc: props.content,
     extensions: [
+      wrapping.of(wrapMode()),
       EditorState.readOnly.of(true), EditorView.editable.of(false),
       EditorView.contentAttributes.of({ 'aria-label': '固定提交的只读源码', tabindex: '0' }),
       lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(),

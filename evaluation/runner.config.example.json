@@ -1,0 +1,12 @@
+{
+  "roots": {
+    "practice": "D:/path/to/authorized/root"
+  },
+  "profiles": {
+    "page": {
+      "python": "D:/path/to/target-repo/.venv/Scripts/python.exe",
+      "pytest_args": ["-q", "tests/test_page.py"],
+      "timeout_seconds": 180
+    }
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "model": "deepseek-flash",
+  "elapsed": 22.062,
+  "task": {
+    "task_id": "3dbf68f35e6d4b138016df58779fb316",
+    "status": "validated",
+    "version": 3,
+    "issue": "render_image 自动输出时 colormap 的 alpha 为 50，返回 JPEG 丢失透明度",
+    "expected": "保留半透明像素，自动返回 PNG，完全不透明继续返回 JPEG。只改自动格式判断，兼容不同掩膜数据类型，保持显式格式与现有行为。",
+    "index_id": "75fa37685ed244218acd500a824c3d55",
+    "created_at": "2026-12-25T16:36:24.685655Z",
+    "suites": [],
+    "candidates": [
+      {
+        "id": "28df4321020e4c5193c7e547e2e839e5",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "symbol": "src.titiler.core.titiler.core.utils.render_image",
+        "line": 59,
+        "reason": "hybrid · 词项 1 · 语义 1\ndef render_image(  # noqa: C901\n    image: ImageData,\n    colormap: Optional[ColorMapType] = None,\n    output_format: Optional[ImageType] = None,\n    add_mask: bool = True,\n    rescale: Optional[Sequence[IntervalTuple]] = None,",
+        "callers": [
+          "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+          "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+          "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+          "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+          "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+        ]
+      },
+      {
+        "id": "b6786d49ea3b49fe87133ea38c3ac7a1",
+        "path": "src/titiler/core/titiler/core/algorithm/math.py",
+        "symbol": "src.titiler.core.titiler.core.algorithm.math._Max.__call__",
+        "line": 40,
+        "reason": "hybrid · 词项 18 · 语义 3\n    def __call__(self, img: ImageData) -> ImageData:\n        \"\"\"Return Max.\"\"\"\n        return ImageData(\n            numpy.ma.max(img.array, axis=0, keepdims=True),\n            assets=img.assets,\n            crs=img.crs,",
+        "callers": []
+      }
+    ],
+    "attempts": [
+      {
+        "attempt_id": "ce9d0a839f504c5b924e306d8f66cb43",
+        "status": "validated"
+      }
+    ],
+    "events": [
+      "2026-12-25T16:36:24.687191Z · owner · \"本地定位完成\"",
+      "2026-12-25T16:36:24.880392Z · owner · \"第 1 轮 · src.titiler.core.titiler.core.utils.render_image \"",
+      "2026-12-25T16:36:46.755623Z · owner · \"自动格式判断使用 mask.all()，会把 alpha=50 等非零半透明值误判为完全不透明并输出 JPEG。改为按掩膜 dtype 判断是否所有像素均为不透明最大值（布尔掩膜用 all），仅完全透明时为 PNG，半透明时返回 PNG。\""
+    ],
+    "publication": null
+  },
+  "attempt": {
+    "attempt_id": "ce9d0a839f504c5b924e306d8f66cb43",
+    "status": "validated",
+    "patch_id": "patch_3ba47122ed9148e3b4842b4adca2df65",
+    "diff": "--- a/src/titiler/core/titiler/core/utils.py\n+++ b/src/titiler/core/titiler/core/utils.py\n@@ -89,7 +89,13 @@\n \n     # If output_format is not set, we choose between JPEG and PNG\n     if not output_format:\n-        output_format = ImageType.jpeg if mask.all() else ImageType.png\n+        if mask.dtype.kind == \"b\":\n+            fully_opaque = bool(mask.all())\n+        elif mask.dtype.kind in \"iu\":\n+            fully_opaque = bool(numpy.all(mask == numpy.iinfo(mask.dtype).max))\n+        else:\n+            fully_opaque = bool(mask.all())\n+        output_format = ImageType.jpeg if fully_opaque else ImageType.png\n \n     # format-specific valid dtypes\n     format_dtypes = {\n",
+    "checks": [
+      {
+        "name": "diff_format",
+        "passed": true,
+        "message": "统一差异格式与行数声明一致",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": null
+      },
+      {
+        "name": "scope",
+        "passed": true,
+        "message": "路径属于唯一确认的生产源码",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": null
+      },
+      {
+        "name": "change_size",
+        "passed": true,
+        "message": "增删合计 8 行，未超过 120 行",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": null
+      },
+      {
+        "name": "snapshot_binding",
+        "passed": true,
+        "message": "快照、索引和授权清单与数据库一致",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": null
+      },
+      {
+        "name": "target_before",
+        "passed": true,
+        "message": "已确认原始目标函数",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": 59
+      },
+      {
+        "name": "apply_check",
+        "passed": true,
+        "message": "临时副本预检通过",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": null
+      },
+      {
+        "name": "actual_diff",
+        "passed": true,
+        "message": "实际差异仅包含唯一目标文件的声明改动",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": null
+      },
+      {
+        "name": "syntax",
+        "passed": true,
+        "message": "应用后的源码通过 AST 语法解析",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": null
+      },
+      {
+        "name": "target_after",
+        "passed": true,
+        "message": "修改后仍唯一为同一限定名函数",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": 59
+      },
+      {
+        "name": "function_scope",
+        "passed": true,
+        "message": "全部变更位于确认的目标函数内",
+        "path": "src/titiler/core/titiler/core/utils.py",
+        "line": 59
+      },
+      {
+        "name": "cleanup",
+        "passed": true,
+        "message": "校验工作树已释放",
+        "path": null,
+        "line": null
+      }
+    ],
+    "impact": [
+      "src/titiler/core/titiler/core/utils.py:59 · src.titiler.core.titiler.core.utils.render_image",
+      "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+      "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+      "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+      "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+      "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+    ],
+    "rollback": "未发布时丢弃隔离副本。合入后在恢复分支 git revert <修复提交号>，对照 507a96cec8ae16be42a1dacdc77400736ca54299 的 src/titiler/core/titiler/core/utils.py，重跑 titiler_rendering 并复审。",
+    "runs": []
+  },
+  "index": {
+    "index_id": "75fa37685ed244218acd500a824c3d55",
+    "scope_id": "18a2b44d60914bcb83a46819a3e56a4b",
+    "status": "ready",
+    "baseline_id": "run_c932af48e8264117ba0cf1ede5cd7c30",
+    "errors": [],
+    "file_count": 23,
+    "repo_id": "c20c6bb409fc4c1da0267903e4c85d76",
+    "module": "src/titiler/core/titiler/core",
+    "profile": "titiler_rendering",
+    "nodes": [
+      {
+        "node_id": "src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha",
+        "outcome": "failed",
+        "duration_ms": 2,
+        "reason": "断言失败"
+      },
+      {
+        "node_id": "src/titiler/core/tests/test_rendering.py::test_rendering",
+        "outcome": "passed",
+        "duration_ms": 49,
+        "reason": ""
+      }
+    ],
+    "blocker": null
+  }
+}

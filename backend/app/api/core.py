@@ -5,26 +5,49 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from app.api.common import ApiError, IdempotencyKey, get_db, pending, reserved, success
+from app.api.common import ApiError, IdempotencyKey, get_db, success
 from app.api.sessions import WRITE_HEADERS, Maintainer, User
 from app.domain import core
+from app.domain.analysis import AnalysisQuery, AnalysisResult
+from app.indexing.analysis import analyze
+from app.indexing.overview import overview, discover
 from app.domain.common import Identifier, Success
 from app.domain.workspace import FilePreview, IndexProgress, Preview, RepositoryView, ScopeHandoff, Workspace
 from app.indexing.workspace import WorkspaceService
+from app.agent import workflow
+from app.publication.local import LocalEdit, edit
+from app.agent.generate import generate, recheck
+from app.publication.github import publish as publish_pr
 from app.storage.requests import WriteKey
 
 router = APIRouter(tags=["仓库与修复"])  # 前缀由主应用统一指定。
-metadata = reserved("core")  # 供联调工作台识别分工。
 active = {"x-owner": "core", "x-stage": "active"}
-partial = {"x-owner": "core", "x-stage": "partial"}
-
 
 def workspace(request: Request, user: User, db: Annotated[sqlite3.Connection, Depends(get_db)]) -> WorkspaceService:
     """每次按当前登录者与当前请求连接创建服务。"""
-    return WorkspaceService(db, request.app.state.settings, user.roots)
+    service = WorkspaceService(db, request.app.state.settings, user.roots)
+    service.runner_profiles = request.app.state.runner.config.profiles
+    service.runner_roots = request.app.state.runner.config.roots
+    return service
 
 
 Service = Annotated[WorkspaceService, Depends(workspace)]
+
+
+@router.post("/indexes/{index_id}/prepare", summary="明确授权后采集测试基线", openapi_extra=WRITE_HEADERS)
+def prepare_index(request: Request, service: Service, user: Maintainer, index_id: Identifier) -> Success[IndexProgress]:
+    return success(request, workflow.prepare(service, request.app.state.runner, index_id))
+
+
+@router.get("/publication-targets", summary="核对已配置的课程仓库与目标分支")
+def publication_targets(request: Request, user: User) -> Success[dict[str, str]]:
+    settings = request.app.state.settings
+    return success(request, settings.publish_targets if user.role == "maintainer" and settings.github_token else {})
+
+
+@router.post("/repositories/{repo_id}/discover", summary="跨目录只读查找相关函数")
+def find_scope(request: Request, service: Service, repo_id: Identifier, body: AnalysisQuery) -> Success[dict]:
+    return success(request, discover(service, repo_id, body.query))
 
 
 @router.get("/workspace", summary="列出可用的快照和模块")
@@ -50,7 +73,7 @@ def register_repository(
 
 
 @router.post("/repositories/{repo_id}/indexes", operation_id="api_02", summary="建立模块索引",
-             status_code=202, openapi_extra=partial | WRITE_HEADERS)
+             status_code=202, openapi_extra=active | WRITE_HEADERS)
 def create_index(
     request: Request, user: Maintainer, service: Service, repo_id: Identifier,
     body: core.CreateIndex, key: IdempotencyKey,
@@ -68,44 +91,64 @@ def require_index(service: WorkspaceService, index_id: str) -> None:
 
 
 @router.post("/tasks", operation_id="api_03", summary="创建定位任务", status_code=202,
-             openapi_extra=partial | WRITE_HEADERS)
+             openapi_extra=active | WRITE_HEADERS)
 def create_task(
-    user: Maintainer, service: Service, body: core.CreateTask, key: IdempotencyKey,
+    request: Request, user: Maintainer, service: Service, body: core.CreateTask, key: IdempotencyKey,
 ) -> Success[core.TaskReceipt]:
-    """检查索引与基线，定位服务待下一阶段接入。"""
+    """检查索引与基线，使用本地分析生成候选。"""
     require_index(service, body.index_id)
-    pending()
+    tid = workflow.create(service, body, WriteKey.build(user.username, "create_task", key, body))
+    return success(request, core.TaskReceipt(task_id=tid, status=workflow.task_row(service, tid)["status"]))
 
 
-@router.get("/tasks/{task_id}", operation_id="api_04", summary="查询任务详情", openapi_extra=metadata)
-def get_task(task_id: Identifier) -> Success[core.TaskDetail]:
+@router.get("/tasks/{task_id}", operation_id="api_04", summary="查询任务详情", openapi_extra=active)
+def get_task(request: Request, service: Service, task_id: Identifier) -> Success[core.TaskDetail]:
     """读取候选、历史轮次、事件和发布状态。"""
-    pending()
+    return success(request, workflow.detail(service, task_id))
 
 
 @router.post("/tasks/{task_id}/attempts", operation_id="api_05", summary="确认定位与生成补丁",
-             status_code=202, openapi_extra=metadata)
+             status_code=202, openapi_extra=active | WRITE_HEADERS)
 def confirm_target(
+    request: Request, user: Maintainer, service: Service,
     task_id: Identifier, body: core.ConfirmTarget, key: IdempotencyKey,
 ) -> Success[core.AttemptReceipt]:
     """核对任务版本和已确认的候选，重试时关联上一轮。"""
-    pending()
+    return success(request, generate(service, request.app.state.runner, task_id, body,
+                                     WriteKey.build(user.username, "generate:"+task_id, key, body)))
+
+
+@router.post("/attempts/{attempt_id}/recheck", summary="重新检查被临时副本故障阻断的补丁", openapi_extra=WRITE_HEADERS)
+def recheck_attempt(request: Request, service: Service, user: Maintainer, attempt_id: Identifier,
+                    key: IdempotencyKey) -> Success[core.AttemptReceipt]:
+    write = WriteKey.build(user.username, "recheck:" + attempt_id, key, core.AttemptReceipt(
+        attempt_id=attempt_id, status="rejected"))
+    return success(request, recheck(service, request.app.state.runner, attempt_id, write))
 
 
 @router.get("/attempts/{attempt_id}", operation_id="api_06", summary="读取差异与影响",
-            openapi_extra=metadata)
-def get_attempt(attempt_id: Identifier) -> Success[core.AttemptDetail]:
+            openapi_extra=active)
+def get_attempt(request: Request, service: Service, attempt_id: Identifier) -> Success[core.AttemptDetail]:
     """按轮次查询统一差异、校验器结论、影响面与回滚步骤。"""
-    pending()
+    return success(request, workflow.attempt(service, request.app.state.runner, attempt_id))
+
+
+@router.post("/attempts/{attempt_id}/local", summary="写入或撤销已验证的本地补丁", openapi_extra=WRITE_HEADERS)
+def local_edit(request: Request, service: Service, user: Maintainer, attempt_id: Identifier,
+               body: LocalEdit, key: IdempotencyKey) -> Success[bool]:
+    return success(request, edit(service, request.app.state.runner, attempt_id, body,
+                                 WriteKey.build(user.username, "local:"+attempt_id, key, body)))
 
 
 @router.post("/attempts/{attempt_id}/pull-requests", operation_id="api_09",
-             summary="确认并创建 PR", status_code=202, openapi_extra=metadata)
+             summary="确认并创建 PR", status_code=202, openapi_extra=active | WRITE_HEADERS)
 def publish(
+    request: Request, user: Maintainer, service: Service,
     attempt_id: Identifier, body: core.PublishRequest, key: IdempotencyKey,
 ) -> Success[core.Publication]:
     """仅接受包含补丁、测试运行、版本和基准提交的显式审批。"""
-    pending()
+    return success(request, publish_pr(service, request.app.state.runner, attempt_id, body,
+                                       WriteKey.build(user.username, "publish:"+attempt_id, key, body)))
 
 
 @router.get("/indexes/{index_id}", operation_id="api_11", summary="查询索引进度", openapi_extra=active)
@@ -118,6 +161,19 @@ def get_index(request: Request, service: Service, index_id: Identifier) -> Succe
 def handoff(request: Request, service: Service, index_id: Identifier) -> Success[ScopeHandoff]:
     """以执行器共用的快照格式传递许可清单，不包含源码、账户和本机目录。"""
     return success(request, service.handoff(index_id))
+
+
+@router.get("/indexes/{index_id}/overview", summary="读取模块职责、调用关系与静态风险")
+def read_overview(request: Request, service: Service, index_id: Identifier) -> Success[dict]:
+    _, files, _ = service.verified_scope(index_id)
+    return success(request, overview(index_id, files))
+
+
+@router.post("/indexes/{index_id}/analysis", summary="检索冻结模块和预览定位证据", openapi_extra=WRITE_HEADERS)
+def analysis(request: Request, service: Service, index_id: Identifier, body: AnalysisQuery) -> Success[AnalysisResult]:
+    """问题只通过请求体传递，分析不创建修复任务，不写入正式索引。"""
+    _, files, _ = service.verified_scope(index_id)
+    return success(request, analyze(index_id, files, body))
 
 
 @router.get("/indexes/{index_id}/preview", summary="读取模块文件树和预览统计")
@@ -144,28 +200,34 @@ class Pagination:
 
 
 @router.get("/indexes/{index_id}/symbols", operation_id="api_12", summary="检索符号与引用",
-            openapi_extra=partial)
+            openapi_extra=active)
 def list_symbols(
-    service: Service, index_id: Identifier, page: Annotated[Pagination, Depends()],
+    request: Request, service: Service, index_id: Identifier, page: Annotated[Pagination, Depends()],
     q: Annotated[str, Query(max_length=200)] = "", symbol_id: Identifier | None = None,
 ) -> Success[core.SymbolPage]:
     """按关键字或符号编号查找定义和直接调用者。"""
     require_index(service, index_id)
-    pending()
+    return success(request, workflow.symbols(service.db, index_id, q, symbol_id, page))
 
 
-@router.get("/tasks", operation_id="api_13", summary="查询任务历史", openapi_extra=metadata)
+@router.get("/tasks", operation_id="api_13", summary="查询任务历史", openapi_extra=active)
 def list_tasks(
-    repo_id: Identifier, page: Annotated[Pagination, Depends()], status: core.TaskStatus | None = None,
+    request: Request, service: Service, repo_id: Identifier, page: Annotated[Pagination, Depends()], status: core.TaskStatus | None = None,
 ) -> Success[core.TaskPage]:
     """在指定仓库内分页查询任务，可按状态过滤。"""
-    pending()
+    service.repository(repo_id)
+    return success(request, workflow.paginate(service.db,
+        """SELECT t.* FROM tasks t JOIN indexes_registry i USING(index_id)
+           WHERE repo_id=? AND (? IS NULL OR t.status=?) ORDER BY created_at DESC,task_id DESC""",
+        (repo_id, status, status), page, workflow.summary, core.TaskPage))
 
 
 @router.post("/tasks/{task_id}/cancel", operation_id="api_14", summary="取消任务",
-             status_code=202, openapi_extra=metadata)
+             status_code=202, openapi_extra=active | WRITE_HEADERS)
 def cancel_task(
+    request: Request, user: Maintainer, service: Service,
     task_id: Identifier, body: core.CancelTask, key: IdempotencyKey,
 ) -> Success[core.TaskVersion]:
     """按当前版本请求取消，并记录原因。"""
-    pending()
+    return success(request, workflow.cancel(service, request.app.state.runner, task_id, body,
+                                            WriteKey.build(user.username, "cancel:"+task_id, key, body)))

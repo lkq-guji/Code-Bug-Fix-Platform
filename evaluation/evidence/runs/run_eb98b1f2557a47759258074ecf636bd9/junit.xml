@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="2" time="1.099" timestamp="2026-12-26T00:09:46.037423+08:00"><testcase classname="src.titiler.core.tests.test_rendering" name="test_rendering" time="0.048" /><testcase classname="src.titiler.core.tests.test_rendering" name="test_auto_partial_alpha" time="0.004" /></testsuite></testsuites>

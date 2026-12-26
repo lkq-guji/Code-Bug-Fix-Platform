@@ -82,6 +82,8 @@ def select_files(tree: list[Entry], module: str, profile: TestProfile) -> list[t
         path = PurePosixPath(item.path)
         internal = item.path.startswith(module + "/")
         test = item.path.startswith(profile.tests + "/")
+        if profile.entry == "auto_tests" and test_file(item.path):
+            test = True
         config = path.name in CONFIG and path.parent.as_posix() in parents
         if not (internal or test or config):
             continue

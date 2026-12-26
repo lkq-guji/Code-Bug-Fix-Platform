@@ -13,14 +13,16 @@ from app.domain.workspace import (
     FilePreview, IndexProgress, Preview, RepositoryView, Sample, ScopeHandoff, ScopeRef, SnapshotRef, Workspace,
 )
 from app.indexing import scope, snapshot
+from app.indexing.overview import failure_hints
 from app.indexing.python_tree import structure
 from app.runner.contracts import Snapshot
 from app.storage.requests import WriteKey
 
 # 两人使用同一份演示提交。快捷入口仍要经过普通登记和范围校验。
 TITILER_REVISION = "26a4b4537b0b4c365a9fa4a70a2f19ea0dde71fe"
+TITILER_ALPHA = "507a96cec8ae16be42a1dacdc77400736ca54299"
 TITILER_MODULE = "src/titiler/core/titiler/core"
-BLOCKER = "等待接入测试基线和完整索引，当前可查看单文件结构"
+BLOCKER = "正式索引仍需测试基线。可先检索模块和预览定位证据，暂不能创建修复任务"
 
 
 def snapshot_ref(row: sqlite3.Row) -> SnapshotRef:
@@ -44,6 +46,8 @@ class WorkspaceService:
 
     def __init__(self, db: sqlite3.Connection, settings: Settings, roots: list[str]):
         """只开放账户授权名单与当前配置同时出现的根别名。"""
+        self.runner_profiles = {}
+        self.runner_roots = {}
         self.db = db  # 当前请求独立连接
         self.settings = settings  # 服务端测试配置
         self.roots = {k: settings.roots[k] for k in roots if k in settings.roots}
@@ -63,11 +67,32 @@ class WorkspaceService:
         sample = None
         if "titiler_rendering" in profiles:
             for name, root in self.roots.items():
+                if "titiler_rendering" in self.runner_profiles and (root / "titiler-alpha" / ".git").is_dir():
+                    sample = Sample(root_key=name, relative_path="titiler-alpha", ref=TITILER_ALPHA,
+                                    module=TITILER_MODULE, profile="titiler_rendering")
+                    break
                 if (root / "titiler" / ".git").is_dir():
                     sample = Sample(root_key=name, relative_path="titiler", ref=TITILER_REVISION,
                                     module=TITILER_MODULE, profile="titiler_rendering")
                     break
-        return Workspace(profiles=profiles, repositories=repositories, scopes=scopes, sample=sample)
+        local_repos = {}
+        if self.settings.local_workspace:
+            for key, root in self.roots.items():
+                names = []
+                try:
+                    for folder in root.iterdir():
+                        if folder.name.startswith("."):
+                            continue
+                        try:
+                            snapshot.local_repository(root, folder.name)
+                        except ApiError:
+                            continue
+                        names.append(folder.name)
+                except OSError:
+                    continue
+                local_repos[key] = sorted(names)
+        return Workspace(profiles=profiles, repositories=repositories, scopes=scopes,
+                         sample=sample, local_repos=local_repos)
 
     def repository(self, repo_id: str) -> SnapshotRef:
         """对象不存在和不属于当前授权根统一返回 404。"""
@@ -80,21 +105,61 @@ class WorkspaceService:
         """重新检查实际目录，防止登记后原文件夹被替换为外部链接。"""
         return snapshot.local_repository(self.roots[repo.root_key], repo.relative_path)
 
+    def test_options(self, repo: SnapshotRef, tree: list[snapshot.Entry]):
+        """只检查固定提交和本机登记的命令，检测过程不导入或执行目标代码。"""
+        paths = {item.path for item in tree if item.mode in {"100644", "100755"}
+                 and scope.classification(item)[0] != "excluded"}
+        tests = sorted(path for path in paths if scope.test_file(path))
+        entries = {}
+        problems = {}
+        root = self.runner_roots.get(repo.root_key)
+        for key, profile in self.settings.profiles.items():
+            if key in {"auto_checks", "auto_tests"}:
+                continue
+            path = profile.entry.split("::")[0]
+            if path not in paths and not any(test.startswith(path + "/") for test in tests):
+                continue
+            entries[key] = profile.entry
+            runner = self.runner_profiles.get(key)
+            if not root or root.resolve() != self.roots[repo.root_key]:
+                problems[key] = "测试服务尚未接入当前仓库目录。请核对本机执行配置中的授权根目录。"
+            elif not runner or profile.entry not in runner.pytest_args:
+                problems[key] = f"已找到 {path}，但本机没有对应的测试配置。请改选可用入口，或在执行配置中为 {key} 登记该路径。"
+            elif not runner.resolved_python().is_file():
+                problems[key] = "测试环境的 Python 解释器不存在，请检查本机执行配置中的解释器路径。"
+        return tests, entries, problems
+
+    def test_problem(self, repo: SnapshotRef, key: str) -> str | None:
+        tree = snapshot.list_tree(self.location(repo), repo.revision)
+        tests, entries, problems = self.test_options(repo, tree)
+        if key in {"auto_checks", "auto_tests"}:
+            if key == "auto_checks" and tests:
+                return "此版本已有项目测试，请使用原有测试。"
+            if key == "auto_tests" and not tests:
+                return "当前版本没有可自动发现的测试。"
+            runner = self.runner_profiles.get(key)
+            if not runner or not runner.resolved_python().is_file():
+                return "本机自动检查环境不可用。"
+            return None
+        if key in entries:
+            return problems.get(key)
+        if not tests:
+            return "这个提交中未找到 pytest 测试文件。请选择含测试的版本，或提交测试文件后重新接入仓库。"
+        return "当前测试入口与仓库不匹配。请重新选择测试配置，或为检测出的测试目录登记执行环境。"
+
     def describe(self, repo_id: str) -> RepositoryView:
         """从绑定的提交统计可选模块、测试分布和文件数。"""
         repo = self.repository(repo_id)
         folder = self.location(repo)
         tree = snapshot.list_tree(folder, repo.revision)
-        paths = {entry.path for entry in tree}
-        tests = [entry.path for entry in tree if scope.test_file(entry.path)]
+        tests, entries, problems = self.test_options(repo, tree)
         profiles = self.settings.profiles
-        # 先匹配快照内已有的测试文件，未匹配时只建议通用配置，不宣称基线可运行。
         default = "pytest" if "pytest" in profiles else next(iter(profiles))
-        suggested = next((key for key, profile in profiles.items()
-                          if profile.entry.split("::")[0] in paths), default)
+        suggested = next((key for key in entries if key not in problems), next(iter(entries), default))
         return RepositoryView(
             **repo.model_dump(), branch=snapshot.branch(folder), file_count=len(tree), test_count=len(tests),
             test_dirs=sorted({str(PurePosixPath(path).parent) for path in tests}),
+            test_entries=entries, test_problems=problems,
             suggested_profile=suggested, modules=scope.modules(tree),
         )
 
@@ -133,6 +198,8 @@ class WorkspaceService:
             "profile": self.settings.profiles[profile].model_dump(),
             "parser": "tree-sitter-python/0.25", "scope_rules": 1, "vector_model": None,
         }
+        if profile in self.runner_profiles:
+            settings["runner"] = self.runner_profiles[profile].model_dump(mode="json")
         return sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()
 
     def registered(self, index_id: str) -> tuple[sqlite3.Row, SnapshotRef]:
@@ -185,10 +252,34 @@ class WorkspaceService:
 
     def progress(self, index_id: str) -> IndexProgress:
         """API-11 只展示登记进度，未完成正式索引时没有可交给任务的基线。"""
-        row, _ = self.registered(index_id)
+        row, repo = self.registered(index_id)
+        baseline = self.db.execute(
+            "SELECT run_id FROM runs WHERE index_id=? AND attempt_id IS NULL AND status='finished' ORDER BY rowid DESC LIMIT 1",
+            (index_id,),
+        ).fetchone()
+        nodes = []
+        if baseline and row["status"] == "ready":
+            nodes = [dict(r) for r in self.db.execute(
+                "SELECT node_id,outcome,duration_ms,reason FROM test_nodes WHERE run_id=? ORDER BY node_id", (baseline[0],))]
+        failed = row["status"] == "failed"
+        problem = self.test_problem(repo, row["profile"]) if row["status"] in {"queued", "failed"} else None
+        auto = None
+        if problem and row["profile"] not in {"auto_tests", "auto_checks"}:
+            root = self.runner_roots.get(repo.root_key)
+            if root and root.resolve() == self.roots[repo.root_key] and "auto_checks" in self.runner_profiles:
+                auto = "auto_tests" if self.describe(repo.repo_id).test_count else "auto_checks"
+        hints = {}
+        if any(node["outcome"] in {"failed", "error"} for node in nodes):
+            names = {r[0].split(".")[-1] for r in self.db.execute(
+                "SELECT qualified_name FROM symbols WHERE index_id=?", (index_id,))}
+            hints = failure_hints(self.verified_scope(index_id)[1], nodes, names)
         return IndexProgress(
+            failure_hints=hints,
             **scope_ref(row).model_dump(), file_count=len(json.loads(row["allowed_paths"])),
-            baseline_id=None, errors=[], blocker=BLOCKER if row["status"] == "queued" else None,
+            baseline_id=baseline[0] if baseline and row["status"] == "ready" else None,
+            nodes=nodes, errors=["上次未能完成修复前测试。请检查项目依赖和测试路径，再重新运行。"] if failed else [],
+            test_problem=problem, auto_profile=auto,
+            blocker=BLOCKER if row["status"] == "queued" else None,
         )
 
     def verified_scope(self, index_id: str) -> tuple[SnapshotRef, list[scope.Document], int]:

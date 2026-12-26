@@ -85,7 +85,7 @@ class CreateTask(Contract):
 
     index_id: Identifier = Field(description="已就绪的索引")
     issue: Text = Field(max_length=4000, description="实际行为和复现步骤")
-    expected: Text = Field(description="期望行为")
+    expected: Text = Field(max_length=1500, description="期望行为")
     stack: str | None = Field(default=None, max_length=16000, description="可选的脱敏报错栈")
 
 
@@ -105,6 +105,9 @@ class TaskVersion(TaskReceipt):
 class TaskSummary(TaskVersion):
     """API-13 列表项。"""
 
+    issue: str
+    expected: str
+    index_id: Identifier
     created_at: datetime = Field(description="UTC 创建时间")
 
 
@@ -129,6 +132,7 @@ class Candidate(Contract):
 class ConfirmTarget(Contract):
     """API-05 首次确认与失败重试共用请求。"""
 
+    diff: str | None = Field(default=None, max_length=64000, description="人工提供的统一差异，留空调用模型")
     candidate_id: Identifier = Field(description="选定的候选")
     version: int = Field(ge=1, description="防止提交过期选择")
     previous_attempt_id: Identifier | None = Field(default=None, description="重试时的上一轮")
@@ -150,6 +154,7 @@ class AttemptReceipt(Contract):
 
 
 class AttemptDetail(AttemptReceipt):
+    local_applied: bool = False
     """API-06 以同一轮次关联差异、检查和测试记录。"""
 
     patch_id: Identifier | None = Field(description="补丁尚未生成时为空")
@@ -190,6 +195,7 @@ class Publication(Contract):
 class TaskDetail(TaskSummary):
     """API-04 刷新时恢复候选、轮次及提交信息。"""
 
+    suites: list[Identifier]
     candidates: list[Candidate] = Field(max_length=3, description="排名前三的函数")
     attempts: list[AttemptReceipt] = Field(description="历史轮次")
     events: list[str] = Field(description="已脱敏的事件摘要")

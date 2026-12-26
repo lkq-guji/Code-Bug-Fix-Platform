@@ -64,6 +64,10 @@ def success(request: Request, data: Payload) -> Success[Payload]:
     return Success(request_id=request.state.request_id, data=data)
 
 
+def implemented(owner: str):
+    return {"x-owner": owner, "x-stage": "active"}
+
+
 def reserved(owner: Literal["core", "runner"]) -> dict[str, str]:
     """为联调页标出负责人和实现阶段，接入真实服务时更新阶段。"""
     return {"x-owner": owner, "x-stage": "reserved"}

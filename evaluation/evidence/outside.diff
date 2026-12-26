@@ -1,0 +1,11 @@
+--- a/other/service.py
++++ b/other/service.py
+@@ -89,7 +89,7 @@
+ 
+     # If output_format is not set, we choose between JPEG and PNG
+     if not output_format:
+-        output_format = ImageType.jpeg if mask.all() else ImageType.png
++        output_format = ImageType.jpeg if (mask == dtype_ranges[str(mask.dtype)][1]).all() else ImageType.png
+ 
+     # format-specific valid dtypes
+     format_dtypes = {

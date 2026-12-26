@@ -39,10 +39,26 @@ idna==3.22
     #   httpx
 iniconfig==2.3.1
     # via pytest
+jedi==0.19.2
+    # via -r requirements.in
+networkx==3.6.1 ; python_full_version < '3.12'
+    # via -r requirements.in
+networkx==3.7 ; python_full_version >= '3.12'
+    # via -r requirements.in
+numpy==2.4.6 ; python_full_version < '3.12'
+    # via
+    #   -r requirements.in
+    #   rank-bm25
+numpy==2.5.5 ; python_full_version >= '3.12'
+    # via
+    #   -r requirements.in
+    #   rank-bm25
 opentelemetry-api==1.46.2
     # via fastapi
 packaging==26.4
     # via pytest
+parso==0.8.8
+    # via jedi
 pluggy==1.7.0
     # via pytest
 pycparser==3.12 ; implementation_name != 'PyPy'
@@ -62,6 +78,8 @@ pytest==9.2.0
     # via -r requirements.in
 python-dotenv==1.2.4
     # via pydantic-settings
+rank-bm25==0.2.2
+    # via -r requirements.in
 starlette==1.11.2
     # via fastapi
 tree-sitter==0.25.2

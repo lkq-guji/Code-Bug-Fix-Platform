@@ -1,0 +1,9 @@
+..                                                                       [100%]
+============================== warnings summary ===============================
+src/titiler/core/tests/test_rendering.py::test_rendering
+src/titiler/core/tests/test_rendering.py::test_rendering
+  <home>\Desktop\major\dasan\实训\Code-Bug-Fix-Platform\backend\var\tile-env\Lib\site-packages\rio_tiler\utils.py:647: RuntimeWarning: invalid value encountered in cast
+    dst.write(mask.astype(data.dtype), indexes=count + 1)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2 passed, 2 warnings in 1.10s

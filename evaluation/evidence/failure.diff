@@ -1,0 +1,11 @@
+--- a/src/titiler/core/titiler/core/utils.py
++++ b/src/titiler/core/titiler/core/utils.py
+@@ -89,7 +89,7 @@
+ 
+     # If output_format is not set, we choose between JPEG and PNG
+     if not output_format:
+-        output_format = ImageType.jpeg if mask.all() else ImageType.png
++        output_format = ImageType.jpeg
+ 
+     # format-specific valid dtypes
+     format_dtypes = {

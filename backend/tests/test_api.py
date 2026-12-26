@@ -58,7 +58,7 @@ async def test_health_reflects_live_schema(client, tmp_path):
 
 
 async def test_handoff_routes(client):
-    """核对业务编号、职责及组员接口声明，预留路由不得产生虚假的成功数据。"""
+    """核对业务编号、职责及组员接口声明，匿名调用不得触发执行。"""
     paths = (await client.get("/openapi.json")).json()["paths"]
     operations = {
         route["operationId"]: route
@@ -76,29 +76,30 @@ async def test_handoff_routes(client):
         headers = {p["name"] for p in operations[code]["parameters"] if p["in"] == "header" and p["required"]}
         assert {"X-CSRF-Token", "Idempotency-Key"} <= headers
     assert operations["api_01"]["x-stage"] == operations["api_11"]["x-stage"] == "active"
-    assert operations["api_02"]["x-stage"] == operations["api_12"]["x-stage"] == "partial"
+    assert operations["api_02"]["x-stage"] == operations["api_12"]["x-stage"] == "active"
     assert "text/markdown" in operations["api_10"]["responses"]["200"]["content"]
 
     # 请求字段合法，当前阶段只验证路由是否可达。
     response = await client.post(RUN_PATH, json=RUN_BODY, headers=HEADERS)
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "LOGIN_REQUIRED"
 
 
 async def test_validation_rejects_unsafe_input(client):
     """检查写操作的请求键、未知字段、路径约束和格式错误。"""
-    missing = await client.post(RUN_PATH, json=RUN_BODY)
-    assert missing.status_code == 422
-    assert missing.json()["error"]["field"].lower() == "idempotency-key"
-    extra = await client.post(RUN_PATH, headers=HEADERS, json={**RUN_BODY, "command": "private-test-data"})
-    assert extra.status_code == 422
-    assert "private-test-data" not in extra.text
     repository = {"root_key": "course", "relative_path": "../outside", "ref": "main"}
     # 匿名请求应先被身份校验拒绝；登录之后再独立验证原有的路径格式约束。
     anonymous = await client.post("/api/v1/repositories", json=repository, headers=HEADERS)
     assert anonymous.status_code == 401
     login = await client.post("/api/v1/sessions/setup", json={"username": "owner", "password": token_urlsafe(18)})
     auth = {**HEADERS, "X-CSRF-Token": login.json()["data"]["csrf_token"]}
+    client.headers.update({"X-CSRF-Token": auth["X-CSRF-Token"]})
+    missing = await client.post(RUN_PATH, json=RUN_BODY)
+    assert missing.status_code == 422
+    assert missing.json()["error"]["field"].lower() == "idempotency-key"
+    extra = await client.post(RUN_PATH, headers=HEADERS, json={**RUN_BODY, "command": "private-test-data"})
+    assert extra.status_code == 422
+    assert "private-test-data" not in extra.text
     invalid = await client.post("/api/v1/repositories", json=repository, headers=auth)
     assert invalid.status_code == 422
     assert invalid.json()["error"]["field"] == "relative_path"
@@ -107,7 +108,9 @@ async def test_validation_rejects_unsafe_input(client):
 
 
 async def test_publish_requires_boolean_confirmation(client):
-    """对同一请求只更换确认值，只有 JSON 布尔值 true 可以到达预留路由。"""
+    """对同一请求只更换确认值，只有 JSON 布尔值 true 可以进入资源检查。"""
+    from tests.runner.support import sign_in
+    await sign_in(client)
     url = "/api/v1/attempts/a1/pull-requests"
     approval = {
         "patch_id": "p1", "target": "review", "run_id": "u1",
@@ -115,7 +118,7 @@ async def test_publish_requires_boolean_confirmation(client):
     }
     for value in (1, "true", False, None, True):
         response = await client.post(url, headers=HEADERS, json={**approval, "confirmed": value})
-        assert response.status_code == (501 if value is True else 422)
+        assert response.status_code == (404 if value is True else 422)
 
 
 @pytest.mark.parametrize(("url", "status", "code"), [
@@ -125,6 +128,8 @@ async def test_publish_requires_boolean_confirmation(client):
 ])
 async def test_uniform_error_envelope(client, url, status, code):
     """业务、路由和服务器异常都要提供相同的追踪编号与错误结构。"""
+    from tests.runner.support import sign_in
+    await sign_in(client)
     response = await client.get(url)
     assert response.status_code == status
     assert response.json()["request_id"] == response.headers["X-Request-Id"]

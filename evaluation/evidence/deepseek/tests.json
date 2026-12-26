@@ -1,0 +1,24 @@
+{
+  "run_id": "run_9c5f7cedae5e42e29afc3354adaa812d",
+  "status": "finished",
+  "passed": 2,
+  "total": 2,
+  "nodes": [
+    {
+      "node_id": "src/titiler/core/tests/test_rendering.py::test_rendering",
+      "before": "passed",
+      "after": "passed",
+      "duration_ms": 45,
+      "reason": ""
+    },
+    {
+      "node_id": "src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha",
+      "before": "failed",
+      "after": "passed",
+      "duration_ms": 3,
+      "reason": "原问题修复"
+    }
+  ],
+  "added_nodes": [],
+  "blockers": []
+}

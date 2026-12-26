@@ -148,6 +148,21 @@ async def test_session_and_expiry(config):
             assert (await http.get(BASE + "/workspace")).status_code == 401
 
 
+async def test_missing_committed_tests_allows_location_only(repo, client):
+    """本机有文件但固定提交缺少测试，不能让用户进入空的测试运行。"""
+    git(repo, "rm", "--cached", "tests/test_page.py")
+    git(repo, "commit", "-m", "模拟只提交了源码")
+    record, index_id = await registered(client)
+    assert record["test_count"] == 0 and record["test_entries"] == {}
+    url = f"{BASE}/indexes/{index_id}"
+    preview = (await client.get(url + "/preview")).json()["data"]
+    assert "未找到 pytest 测试文件" in preview["scope"]["test_problem"]
+    response = await client.post(url + "/prepare", json={})
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "TEST_ENTRY_UNAVAILABLE"
+    assert (await client.get(url)).json()["data"]["status"] == "queued"
+
+
 async def test_preview_uses_only_frozen_commit(repo, client, config):
     """工作区修改、未跟踪文件和后续提交均不能改变原预览。"""
     before = git(repo, "rev-parse", "HEAD")
@@ -299,6 +314,13 @@ async def test_readonly_and_cross_root(repo, client, config):
         assert (await client.get(f"{BASE}/repositories/{record['repo_id']}")).status_code == status
         assert (await client.get(f"{BASE}/indexes/{index_id}/preview")).status_code == status
         assert (await client.get(f"{BASE}/indexes/{index_id}/handoff")).status_code == status
+        analysis = await client.post(f"{BASE}/indexes/{index_id}/analysis", json={"query": "Pager"})
+        assert analysis.status_code == status
+        if status == 200:
+            assert analysis.json()["data"]["total"] == 2
+            assert "test_page" not in analysis.text
+        else:
+            assert "Pager" not in analysis.text
         visible = (await client.get(BASE + "/workspace")).json()["data"]
         assert len(visible["repositories"]) == (1 if status == 200 else 0)
 

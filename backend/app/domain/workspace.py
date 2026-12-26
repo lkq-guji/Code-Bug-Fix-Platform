@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.domain.common import Contract, Identifier
 from app.domain.core import IndexDetail, IndexReceipt, Repository
-from app.runner.contracts import Snapshot
+from app.runner.contracts import BaselineNode, Snapshot
 
 
 class SnapshotRef(Repository):
@@ -46,6 +46,7 @@ class Sample(Contract):
 class Workspace(Contract):
     """用户可见的工作区，仅返回已授权的记录。"""
 
+    local_repos: dict[str, list[str]] = Field(default_factory=dict)
     profiles: dict[str, str] = Field(description="测试配置名与中文说明")
     repositories: list[SnapshotRef] = Field(description="按登记顺序倒排的快照")
     scopes: list[ScopeRef] = Field(description="可再次打开的模块")
@@ -66,6 +67,8 @@ class RepositoryView(SnapshotRef):
     file_count: int = Field(description="提交树中的条目总数")
     test_count: int = Field(description="按 pytest 命名约定识别的测试文件数")
     test_dirs: list[str] = Field(description="测试文件所在的目录")
+    test_entries: dict[str, str] = Field(description="在固定提交中找到的测试入口")
+    test_problems: dict[str, str] = Field(description="不能运行的测试配置及处理方法")
     suggested_profile: Identifier = Field(description="按仓库中已提交的测试入口建议")
     modules: list[ModuleOption] = Field(description="可选模块和生产源码数")
 
@@ -76,6 +79,10 @@ class IndexProgress(IndexDetail):
     repo_id: Identifier = Field(description="当前快照编号")
     module: str = Field(description="模块相对路径")
     profile: Identifier = Field(description="授权测试配置")
+    nodes: list[BaselineNode] = Field(default_factory=list, description="已冻结的逐项测试基线")
+    failure_hints: dict[str, list[str]] = Field(default_factory=dict)
+    auto_profile: str | None = None
+    test_problem: str | None = Field(default=None, description="运行前检查未通过的原因")
     blocker: str | None = Field(description="完整索引暂不可用的原因")
 
 

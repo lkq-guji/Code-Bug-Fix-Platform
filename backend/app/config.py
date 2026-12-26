@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     )
 
     db_path: Path = Field(default=Path("var/platform.sqlite3"), description="平台数据库位置")
+    local_workspace: bool = False
     port: int = Field(default=8000, ge=1, le=65535, description="本机 HTTP 端口")
     accounts_path: Path = Field(
         default=Path.home() / ".code-bug-fix-platform" / "accounts.json",
@@ -65,7 +66,15 @@ class Settings(BaseSettings):
         default_factory=default_profiles, min_length=1, description="服务端测试配置清单",
     )
 
-    @field_validator("db_path", "accounts_path")
+    model_url: str = ""
+    model_key: str = Field(default="", repr=False)
+    model_name: str = ""
+    publish_targets: dict[Identifier, str] = {}
+    github_token: str = Field(default="", repr=False)
+    runner_config: Path = Path("var/runner/config.json")
+    runner_data_dir: Path = Path("var/runner")
+
+    @field_validator("db_path", "runner_config", "runner_data_dir", "accounts_path")
     @classmethod
     def resolve_db_path(cls, value: Path) -> Path:
         """相对路径以应用目录为起点，绝对路径可用于测试隔离。"""

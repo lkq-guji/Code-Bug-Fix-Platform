@@ -1,0 +1,20 @@
+{
+  "revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+  "upstream": "26a4b4537b0b4c365a9fa4a70a2f19ea0dde71fe",
+  "definition": [
+    "src/titiler/core/titiler/core/utils.py",
+    59
+  ],
+  "default_binding": "src/titiler/core/titiler/core/factory.py:346",
+  "default_calls": [
+    "src/titiler/core/titiler/core/factory.py:955",
+    "src/titiler/core/titiler/core/factory.py:1368",
+    "src/titiler/core/titiler/core/factory.py:1440",
+    "src/titiler/core/titiler/core/factory.py:1508",
+    "src/titiler/core/titiler/core/factory.py:1594"
+  ],
+  "nodes": [
+    "src/titiler/core/tests/test_rendering.py::test_rendering",
+    "src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha"
+  ]
+}

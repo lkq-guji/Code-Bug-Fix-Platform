@@ -1,0 +1,51 @@
+{
+  "suite_id": "suite_1a4768f9f2be4998b953711f",
+  "total_cases": 1,
+  "completed": 1,
+  "cases": [
+    {
+      "task_id": "3dbf68f35e6d4b138016df58779fb316",
+      "status": "finished",
+      "revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+      "evidence": [
+        "runs/run_9c5f7cedae5e42e29afc3354adaa812d/junit.xml",
+        "runs/run_9c5f7cedae5e42e29afc3354adaa812d/pytest.log"
+      ]
+    }
+  ],
+  "passed": 2,
+  "total": 2,
+  "exceptions": [],
+  "metrics": {
+    "local_test_pass_rate": {
+      "numerator": 2,
+      "denominator": 2,
+      "reason": null,
+      "value": 1.0
+    },
+    "mean_resolution_time_ms": {
+      "numerator": 37064,
+      "denominator": 1,
+      "reason": null,
+      "value": 37064.0
+    },
+    "impact_rollback_coverage": {
+      "numerator": 1,
+      "denominator": 1,
+      "reason": null,
+      "value": 1.0
+    },
+    "symbol_reference_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+      "value": null
+    },
+    "first_function_hit_rate": {
+      "numerator": 0,
+      "denominator": 0,
+      "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+      "value": null
+    }
+  }
+}

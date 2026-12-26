@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="2" time="1.266" timestamp="2026-12-26T00:09:55.795476+08:00"><testcase classname="src.titiler.core.tests.test_rendering" name="test_rendering" time="0.059" /><testcase classname="src.titiler.core.tests.test_rendering" name="test_auto_partial_alpha" time="0.003"><failure message="AssertionError: assert 'image/jpeg' == 'image/png'&#10;  &#10;  - image/png&#10;  ?        ^&#10;  + image/jpeg&#10;  ?       + ^">def test_auto_partial_alpha():
+        """A nonzero alpha can still be translucent."""
+        image = ImageData(numpy.ones((1, 16, 16), dtype="uint8"))
+        content, media = render_image(image, colormap={1: (100, 100, 100, 50)})
+&gt;       assert media == "image/png"
+E       AssertionError: assert 'image/jpeg' == 'image/png'
+E         
+E         - image/png
+E         ?        ^
+E         + image/jpeg
+E         ?       + ^
+
+src\titiler\core\tests\test_rendering.py:124: AssertionError</failure></testcase></testsuite></testsuites>

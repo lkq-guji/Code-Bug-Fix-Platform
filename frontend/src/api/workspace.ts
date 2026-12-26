@@ -10,6 +10,8 @@ export type Preview = Models['Preview']
 export type SourceEntry = Models['SourceEntry']
 export type FilePreview = Models['FilePreview']
 export type Definition = Models['Definition']
+export type AnalysisResult = Models['AnalysisResult']
+export type AnalysisQuery = Models['AnalysisQuery']
 
 /** 请求异常只保留服务端公开的消息、错误码和请求编号。 */
 export class RequestError extends Error {
@@ -18,10 +20,17 @@ export class RequestError extends Error {
   }
 }
 
-/** 登录凭据由浏览器 HttpOnly Cookie 承载，防伪串仅在当前页面内存中保存。 */
 let csrf = ''
-/** 登录与恢复时替换请求令牌，退出时传空串清理。 */
-export function setToken(value: string) { csrf = value }
+let connecting: Promise<Session> | undefined
+
+/** 多个并发请求只恢复一次，避免互相覆盖 Cookie。 */
+export function connect(): Promise<Session> {
+  connecting ??= send<Session>('/sessions/local', 'POST').then(session => {
+    csrf = session.csrf_token
+    return session
+  }).finally(() => { connecting = undefined })
+  return connecting
+}
 
 /** 返回可读错误，服务端错误保留追踪编号供联调。 */
 export function messageOf(reason: unknown): string {
@@ -32,22 +41,28 @@ export function messageOf(reason: unknown): string {
 }
 
 /** 只使用同源路径。自动重试由上层控制，同次写入传入相同的 key。 */
-async function send<T>(path: string, method = 'GET', body?: object, key?: string): Promise<T> {
+export async function send<T>(path: string, method = 'GET', body?: object, key?: string, retry = true): Promise<T> {
   const headers = new Headers()
   if (body) headers.set('Content-Type', 'application/json')
   if (csrf && method !== 'GET') headers.set('X-CSRF-Token', csrf)
   if (key) headers.set('Idempotency-Key', key)
   const response = await fetch('/api/v1' + path, {
     method, headers, credentials: 'same-origin', cache: 'no-store',
-    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000),
+    // 首次生成模块向量可能较慢，基线采集预留更长时间。
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(path.endsWith('/prepare') ? 240000 : 120000),
   })
   if (response.status === 204) return undefined as T
   const result = await response.json()
   if (!response.ok) {
     const error = result.error as Models['ErrorDetail'] | undefined
-    // 普通登录失败仍停留在表单，工作区会话过期后清空受保护页面。
-    if (response.status === 401 && !path.startsWith('/sessions')) {
-      window.dispatchEvent(new Event('session-expired'))
+    // 只重试业务执行前被会话校验拦下的请求，保留原写入键。
+    if (retry && !path.startsWith('/sessions') &&
+        (error?.code === 'LOGIN_REQUIRED' || error?.code === 'CSRF_INVALID')) {
+      await connect()
+      return send<T>(path, method, body, key, false)
+    }
+    if (path === '/sessions/local' && response.status === 404) {
+      throw new RequestError('当前后端版本过旧，请在 backend 目录重新运行 python -m app。', 'OLD_SERVICE')
     }
     throw new RequestError(error?.message || '请求失败', error?.code || 'HTTP_ERROR', result.request_id)
   }
@@ -56,17 +71,18 @@ async function send<T>(path: string, method = 'GET', body?: object, key?: string
 
 // HTTP 调用集中在本文件。仓库路径只作为登记或模块确认的 JSON 字段发送。
 export const api = {
-  setup: () => send<Models['SetupState']>('/sessions/setup'),
-  current: () => send<Session>('/sessions/current'),
-  login: (input: Models['Credentials'], first: boolean) =>
-    send<Session>(first ? '/sessions/setup' : '/sessions', 'POST', input),
-  logout: () => send<void>('/sessions/current', 'DELETE'),
   home: () => send<Workspace>('/workspace'),
   describe: (id: string) => send<Repository>('/repositories/' + id),
   register: (input: Registration, key: string) => send<Repository>('/repositories', 'POST', input, key),
   freeze: (repo: string, input: Models['CreateIndex'], key: string) =>
     send<Models['IndexReceipt']>('/repositories/' + repo + '/indexes', 'POST', input, key),
   preview: (id: string) => send<Preview>('/indexes/' + id + '/preview'),
+  analyze: (id: string, query: AnalysisQuery) =>
+    send<AnalysisResult>('/indexes/' + id + '/analysis', 'POST', query),
   handoff: (id: string) => send<Models['ScopeHandoff']>('/indexes/' + id + '/handoff'),
   file: (id: string, file: string) => send<FilePreview>('/indexes/' + id + '/preview/' + file),
 }
+
+export type Hit = {module:string; path:string; line:number; name:string; hits:string[]; exact:boolean}
+export const discoverRepo = (id:string,query:string) =>
+  send<{scanned:number; skipped:number; matches:Hit[]}>('/repositories/'+id+'/discover','POST',{mode:'locate',query})

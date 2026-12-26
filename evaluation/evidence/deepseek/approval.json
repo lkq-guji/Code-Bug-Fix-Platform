@@ -1,0 +1,20 @@
+{
+  "publication_id": "92561f2dacf84e629913830f8cb6be9b",
+  "status": "published",
+  "remote_url": "https://github.com/lkq-guji/titiler/pull/1",
+  "target": "lkq-guji/titiler@acceptance-base",
+  "patch_id": "patch_3ba47122ed9148e3b4842b4adca2df65",
+  "base_revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+  "approved_at": "2026-12-25T16:37:23.948197Z",
+  "task_version": 5,
+  "run_id": "run_9c5f7cedae5e42e29afc3354adaa812d",
+  "attempt_id": "ce9d0a839f504c5b924e306d8f66cb43",
+  "sha256": "8405315292c7059fbfaf5d5d2b7e02cc625ddde626e420e5ab3b3fc6a0b8fe19",
+  "head": "repair/92561f2dacf84e629913830f8cb6be9b",
+  "commit": "7230a79171fd24f58d999850995167cf1d7bf458",
+  "draft": true,
+  "changed_files": 1,
+  "additions": 7,
+  "deletions": 1,
+  "remote_file_sha256": "4e73b1d1ca0149ecff8b79e2e1343063f724d29e762d81440821d9cc4642ebfa"
+}

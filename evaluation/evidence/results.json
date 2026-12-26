@@ -1,0 +1,618 @@
+{
+  "success": {
+    "task": {
+      "task_id": "edd7964b00c248f4b575a0befd9fe6e8",
+      "status": "review",
+      "version": 5,
+      "issue": "render_image 自动输出时 colormap 的 alpha 为 50，返回 JPEG 丢失透明度",
+      "expected": "保留半透明像素，自动返回 PNG，完全不透明继续返回 JPEG",
+      "index_id": "5b2095ed1e8146c692333389c05a8c29",
+      "created_at": "2026-12-25T16:09:37.470130Z",
+      "suites": [
+        "suite_d72c67f196f845828b954b5c"
+      ],
+      "candidates": [
+        {
+          "id": "9de07327b32d43aa8906b142fd883ca9",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "symbol": "src.titiler.core.titiler.core.utils.render_image",
+          "line": 59,
+          "reason": "hybrid · 词项 1 · 语义 1\ndef render_image(  # noqa: C901\n    image: ImageData,\n    colormap: Optional[ColorMapType] = None,\n    output_format: Optional[ImageType] = None,\n    add_mask: bool = True,\n    rescale: Optional[Sequence[IntervalTuple]] = None,",
+          "callers": [
+            "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+          ]
+        },
+        {
+          "id": "5a9505ac1fbe4ca9a928c504712e3d2c",
+          "path": "src/titiler/core/titiler/core/factory.py",
+          "symbol": "src.titiler.core.titiler.core.factory.ColorMapFactory._image_from_colormap",
+          "line": 2399,
+          "reason": "hybrid · 词项 13 · 语义 4\n    def _image_from_colormap(\n        self,\n        cmap,\n        orientation: Optional[Literal[\"vertical\", \"horizontal\"]] = None,\n        width: Optional[int] = None,\n        height: Optional[int] = None,",
+          "callers": [
+            "src/titiler/core/titiler/core/factory.py:2598 · src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata（待复核）",
+            "src/titiler/core/titiler/core/factory.py:2612 · src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata（待复核）"
+          ]
+        },
+        {
+          "id": "79621296bd754184a9f454727f634038",
+          "path": "src/titiler/core/titiler/core/factory.py",
+          "symbol": "src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata",
+          "line": 2540,
+          "reason": "hybrid · 词项 5 · 语义 14\n                    media_type=format.mediatype,\n                )\n\n            elif output_type == MediaType.html:\n                img = self._image_from_colormap(cmap, orientation=\"vertical\").render(\n                    img_format=\"PNG\", colormap=cmap",
+          "callers": []
+        }
+      ],
+      "attempts": [
+        {
+          "attempt_id": "c0bb2f90adbd4022b74013acc5f589bd",
+          "status": "passed"
+        }
+      ],
+      "events": [
+        "2026-12-25T16:09:37.471130Z · owner · \"本地定位完成\"",
+        "2026-12-25T16:09:37.652242Z · owner · \"第 1 轮 · src.titiler.core.titiler.core.utils.render_image \"",
+        "2026-12-25T16:09:41.206615Z · owner · \"人工差异\"",
+        "2026-12-25T16:09:43.669934Z · owner · \"run_eb98b1f2557a47759258074ecf636bd9\""
+      ],
+      "publication": null
+    },
+    "attempt": {
+      "attempt_id": "c0bb2f90adbd4022b74013acc5f589bd",
+      "status": "passed",
+      "patch_id": "patch_5c5a69e08e624553a0c8c5275684fb6a",
+      "diff": "--- a/src/titiler/core/titiler/core/utils.py\n+++ b/src/titiler/core/titiler/core/utils.py\n@@ -89,7 +89,7 @@\n \n     # If output_format is not set, we choose between JPEG and PNG\n     if not output_format:\n-        output_format = ImageType.jpeg if mask.all() else ImageType.png\n+        output_format = ImageType.jpeg if (mask == dtype_ranges[str(mask.dtype)][1]).all() else ImageType.png\n \n     # format-specific valid dtypes\n     format_dtypes = {\n",
+      "checks": [
+        {
+          "name": "diff_format",
+          "passed": true,
+          "message": "统一差异格式与行数声明一致",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "message": "路径属于唯一确认的生产源码",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "change_size",
+          "passed": true,
+          "message": "增删合计 2 行，未超过 120 行",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "snapshot_binding",
+          "passed": true,
+          "message": "快照、索引和授权清单与数据库一致",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "target_before",
+          "passed": true,
+          "message": "已确认原始目标函数",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": 59
+        },
+        {
+          "name": "apply_check",
+          "passed": true,
+          "message": "临时副本预检通过",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "actual_diff",
+          "passed": true,
+          "message": "实际差异仅包含唯一目标文件的声明改动",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "syntax",
+          "passed": true,
+          "message": "应用后的源码通过 AST 语法解析",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "target_after",
+          "passed": true,
+          "message": "修改后仍唯一为同一限定名函数",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": 59
+        },
+        {
+          "name": "function_scope",
+          "passed": true,
+          "message": "全部变更位于确认的目标函数内",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": 59
+        },
+        {
+          "name": "cleanup",
+          "passed": true,
+          "message": "校验工作树已释放",
+          "path": null,
+          "line": null
+        }
+      ],
+      "impact": [
+        "src/titiler/core/titiler/core/utils.py:59 · src.titiler.core.titiler.core.utils.render_image",
+        "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+      ],
+      "rollback": "未发布时丢弃隔离副本。合入后在恢复分支 git revert <修复提交号>，对照 507a96cec8ae16be42a1dacdc77400736ca54299 的 src/titiler/core/titiler/core/utils.py，重跑 titiler_rendering 并复审。",
+      "runs": [
+        "run_eb98b1f2557a47759258074ecf636bd9"
+      ]
+    },
+    "run": {
+      "run_id": "run_eb98b1f2557a47759258074ecf636bd9",
+      "status": "finished",
+      "passed": 2,
+      "total": 2,
+      "nodes": [
+        {
+          "node_id": "src/titiler/core/tests/test_rendering.py::test_rendering",
+          "before": "passed",
+          "after": "passed",
+          "duration_ms": 48,
+          "reason": ""
+        },
+        {
+          "node_id": "src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha",
+          "before": "failed",
+          "after": "passed",
+          "duration_ms": 4,
+          "reason": "原问题修复"
+        }
+      ],
+      "added_nodes": [],
+      "blockers": []
+    },
+    "report": {
+      "suite_id": "suite_d72c67f196f845828b954b5c",
+      "total_cases": 1,
+      "completed": 1,
+      "cases": [
+        {
+          "task_id": "edd7964b00c248f4b575a0befd9fe6e8",
+          "status": "finished",
+          "revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+          "evidence": [
+            "runs/run_eb98b1f2557a47759258074ecf636bd9/junit.xml",
+            "runs/run_eb98b1f2557a47759258074ecf636bd9/pytest.log"
+          ]
+        }
+      ],
+      "passed": 2,
+      "total": 2,
+      "exceptions": [],
+      "metrics": {
+        "local_test_pass_rate": {
+          "numerator": 2,
+          "denominator": 2,
+          "reason": null,
+          "value": 1.0
+        },
+        "mean_resolution_time_ms": {
+          "numerator": 10108,
+          "denominator": 1,
+          "reason": null,
+          "value": 10108.0
+        },
+        "impact_rollback_coverage": {
+          "numerator": 1,
+          "denominator": 1,
+          "reason": null,
+          "value": 1.0
+        },
+        "symbol_reference_accuracy": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        },
+        "first_function_hit_rate": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        }
+      }
+    }
+  },
+  "outside": {
+    "task": {
+      "task_id": "ea17c1e5febf445db5be0856cc943b14",
+      "status": "rejected",
+      "version": 3,
+      "issue": "render_image 自动输出时 colormap 的 alpha 为 50，返回 JPEG 丢失透明度",
+      "expected": "保留半透明像素，自动返回 PNG，完全不透明继续返回 JPEG",
+      "index_id": "5b2095ed1e8146c692333389c05a8c29",
+      "created_at": "2026-12-25T16:09:48.940064Z",
+      "suites": [
+        "suite_026895a6c94e416792598515"
+      ],
+      "candidates": [
+        {
+          "id": "402dc70b9e19448387445af6beb651f1",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "symbol": "src.titiler.core.titiler.core.utils.render_image",
+          "line": 59,
+          "reason": "hybrid · 词项 1 · 语义 1\ndef render_image(  # noqa: C901\n    image: ImageData,\n    colormap: Optional[ColorMapType] = None,\n    output_format: Optional[ImageType] = None,\n    add_mask: bool = True,\n    rescale: Optional[Sequence[IntervalTuple]] = None,",
+          "callers": [
+            "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+          ]
+        },
+        {
+          "id": "d499dfa52ee948d6a63eaf9fdcbfc3d4",
+          "path": "src/titiler/core/titiler/core/factory.py",
+          "symbol": "src.titiler.core.titiler.core.factory.ColorMapFactory._image_from_colormap",
+          "line": 2399,
+          "reason": "hybrid · 词项 13 · 语义 4\n    def _image_from_colormap(\n        self,\n        cmap,\n        orientation: Optional[Literal[\"vertical\", \"horizontal\"]] = None,\n        width: Optional[int] = None,\n        height: Optional[int] = None,",
+          "callers": [
+            "src/titiler/core/titiler/core/factory.py:2598 · src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata（待复核）",
+            "src/titiler/core/titiler/core/factory.py:2612 · src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata（待复核）"
+          ]
+        },
+        {
+          "id": "02f46ccff7104bb38394cb7427009df9",
+          "path": "src/titiler/core/titiler/core/factory.py",
+          "symbol": "src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata",
+          "line": 2540,
+          "reason": "hybrid · 词项 5 · 语义 14\n                    media_type=format.mediatype,\n                )\n\n            elif output_type == MediaType.html:\n                img = self._image_from_colormap(cmap, orientation=\"vertical\").render(\n                    img_format=\"PNG\", colormap=cmap",
+          "callers": []
+        }
+      ],
+      "attempts": [
+        {
+          "attempt_id": "9025a65f0f67490b8d93e449180dab84",
+          "status": "rejected"
+        }
+      ],
+      "events": [
+        "2026-12-25T16:09:48.941065Z · owner · \"本地定位完成\"",
+        "2026-12-25T16:09:49.185432Z · owner · \"第 1 轮 · src.titiler.core.titiler.core.utils.render_image \"",
+        "2026-12-25T16:09:49.193944Z · owner · \"人工差异\""
+      ],
+      "publication": null
+    },
+    "attempt": {
+      "attempt_id": "9025a65f0f67490b8d93e449180dab84",
+      "status": "rejected",
+      "patch_id": null,
+      "diff": "--- a/other/service.py\n+++ b/other/service.py\n@@ -89,7 +89,7 @@\n \n     # If output_format is not set, we choose between JPEG and PNG\n     if not output_format:\n-        output_format = ImageType.jpeg if mask.all() else ImageType.png\n+        output_format = ImageType.jpeg if (mask == dtype_ranges[str(mask.dtype)][1]).all() else ImageType.png\n \n     # format-specific valid dtypes\n     format_dtypes = {\n",
+      "checks": [
+        {
+          "name": "diff_format",
+          "passed": true,
+          "message": "统一差异格式与行数声明一致",
+          "path": "other/service.py",
+          "line": null
+        },
+        {
+          "name": "scope",
+          "passed": false,
+          "message": "补丁路径不在冻结的授权清单或确认目标内",
+          "path": "other/service.py",
+          "line": null
+        }
+      ],
+      "impact": [
+        "src/titiler/core/titiler/core/utils.py:59 · src.titiler.core.titiler.core.utils.render_image",
+        "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+      ],
+      "rollback": "未发布时丢弃隔离副本。合入后在恢复分支 git revert <修复提交号>，对照 507a96cec8ae16be42a1dacdc77400736ca54299 的 src/titiler/core/titiler/core/utils.py，重跑 titiler_rendering 并复审。",
+      "runs": []
+    },
+    "run": null,
+    "report": {
+      "suite_id": "suite_026895a6c94e416792598515",
+      "total_cases": 1,
+      "completed": 1,
+      "cases": [
+        {
+          "task_id": "ea17c1e5febf445db5be0856cc943b14",
+          "status": "failed",
+          "revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+          "evidence": []
+        }
+      ],
+      "passed": 0,
+      "total": 0,
+      "exceptions": [
+        "local_test_pass_rate: 分母为零，无法计算"
+      ],
+      "metrics": {
+        "local_test_pass_rate": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "没有可统计的隔离测试节点",
+          "value": null
+        },
+        "mean_resolution_time_ms": {
+          "numerator": 253,
+          "denominator": 1,
+          "reason": null,
+          "value": 253.0
+        },
+        "impact_rollback_coverage": {
+          "numerator": 1,
+          "denominator": 1,
+          "reason": null,
+          "value": 1.0
+        },
+        "symbol_reference_accuracy": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        },
+        "first_function_hit_rate": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        }
+      }
+    }
+  },
+  "failure": {
+    "task": {
+      "task_id": "ae89cad4e54c4701b07ff23eab8ade9e",
+      "status": "failed",
+      "version": 5,
+      "issue": "render_image 自动输出时 colormap 的 alpha 为 50，返回 JPEG 丢失透明度",
+      "expected": "保留半透明像素，自动返回 PNG，完全不透明继续返回 JPEG",
+      "index_id": "5b2095ed1e8146c692333389c05a8c29",
+      "created_at": "2026-12-25T16:09:49.368713Z",
+      "suites": [
+        "suite_812ecc17be084720aaac40ca"
+      ],
+      "candidates": [
+        {
+          "id": "dd474151dc3f461698a8a7202d722de2",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "symbol": "src.titiler.core.titiler.core.utils.render_image",
+          "line": 59,
+          "reason": "hybrid · 词项 1 · 语义 1\ndef render_image(  # noqa: C901\n    image: ImageData,\n    colormap: Optional[ColorMapType] = None,\n    output_format: Optional[ImageType] = None,\n    add_mask: bool = True,\n    rescale: Optional[Sequence[IntervalTuple]] = None,",
+          "callers": [
+            "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+            "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+          ]
+        },
+        {
+          "id": "26f390fa13ac442eb16b12ef82dd304d",
+          "path": "src/titiler/core/titiler/core/factory.py",
+          "symbol": "src.titiler.core.titiler.core.factory.ColorMapFactory._image_from_colormap",
+          "line": 2399,
+          "reason": "hybrid · 词项 13 · 语义 4\n    def _image_from_colormap(\n        self,\n        cmap,\n        orientation: Optional[Literal[\"vertical\", \"horizontal\"]] = None,\n        width: Optional[int] = None,\n        height: Optional[int] = None,",
+          "callers": [
+            "src/titiler/core/titiler/core/factory.py:2598 · src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata（待复核）",
+            "src/titiler/core/titiler/core/factory.py:2612 · src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata（待复核）"
+          ]
+        },
+        {
+          "id": "32a8af66e66e42318f6c65b43dc68416",
+          "path": "src/titiler/core/titiler/core/factory.py",
+          "symbol": "src.titiler.core.titiler.core.factory.ColorMapFactory.register_routes.colormap_metadata",
+          "line": 2540,
+          "reason": "hybrid · 词项 5 · 语义 14\n                    media_type=format.mediatype,\n                )\n\n            elif output_type == MediaType.html:\n                img = self._image_from_colormap(cmap, orientation=\"vertical\").render(\n                    img_format=\"PNG\", colormap=cmap",
+          "callers": []
+        }
+      ],
+      "attempts": [
+        {
+          "attempt_id": "d893145294b7400fa490bb011d876fcf",
+          "status": "failed"
+        }
+      ],
+      "events": [
+        "2026-12-25T16:09:49.377730Z · owner · \"本地定位完成\"",
+        "2026-12-25T16:09:49.612865Z · owner · \"第 1 轮 · src.titiler.core.titiler.core.utils.render_image \"",
+        "2026-12-25T16:09:52.267500Z · owner · \"人工差异\"",
+        "2026-12-25T16:09:54.153702Z · owner · \"run_3126ccecbb4a4bdfa3a02066ce9ded97\""
+      ],
+      "publication": null
+    },
+    "attempt": {
+      "attempt_id": "d893145294b7400fa490bb011d876fcf",
+      "status": "failed",
+      "patch_id": "patch_65267b67f7394dac8cbba025fe073947",
+      "diff": "--- a/src/titiler/core/titiler/core/utils.py\n+++ b/src/titiler/core/titiler/core/utils.py\n@@ -89,7 +89,7 @@\n \n     # If output_format is not set, we choose between JPEG and PNG\n     if not output_format:\n-        output_format = ImageType.jpeg if mask.all() else ImageType.png\n+        output_format = ImageType.jpeg\n \n     # format-specific valid dtypes\n     format_dtypes = {\n",
+      "checks": [
+        {
+          "name": "diff_format",
+          "passed": true,
+          "message": "统一差异格式与行数声明一致",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "message": "路径属于唯一确认的生产源码",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "change_size",
+          "passed": true,
+          "message": "增删合计 2 行，未超过 120 行",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "snapshot_binding",
+          "passed": true,
+          "message": "快照、索引和授权清单与数据库一致",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "target_before",
+          "passed": true,
+          "message": "已确认原始目标函数",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": 59
+        },
+        {
+          "name": "apply_check",
+          "passed": true,
+          "message": "临时副本预检通过",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "actual_diff",
+          "passed": true,
+          "message": "实际差异仅包含唯一目标文件的声明改动",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "syntax",
+          "passed": true,
+          "message": "应用后的源码通过 AST 语法解析",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": null
+        },
+        {
+          "name": "target_after",
+          "passed": true,
+          "message": "修改后仍唯一为同一限定名函数",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": 59
+        },
+        {
+          "name": "function_scope",
+          "passed": true,
+          "message": "全部变更位于确认的目标函数内",
+          "path": "src/titiler/core/titiler/core/utils.py",
+          "line": 59
+        },
+        {
+          "name": "cleanup",
+          "passed": true,
+          "message": "校验工作树已释放",
+          "path": null,
+          "line": null
+        }
+      ],
+      "impact": [
+        "src/titiler/core/titiler/core/utils.py:59 · src.titiler.core.titiler.core.utils.render_image",
+        "src/titiler/core/titiler/core/factory.py:955 · src.titiler.core.titiler.core.factory.TilerFactory.tile.tile（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1368 · src.titiler.core.titiler.core.factory.TilerFactory.preview.preview（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1440 · src.titiler.core.titiler.core.factory.TilerFactory.part.bbox_image（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1508 · src.titiler.core.titiler.core.factory.TilerFactory.part.feature_image（待复核）",
+        "src/titiler/core/titiler/core/factory.py:1594 · src.titiler.core.titiler.core.factory.TilerFactory.ogc_maps.get_map（待复核）"
+      ],
+      "rollback": "未发布时丢弃隔离副本。合入后在恢复分支 git revert <修复提交号>，对照 507a96cec8ae16be42a1dacdc77400736ca54299 的 src/titiler/core/titiler/core/utils.py，重跑 titiler_rendering 并复审。",
+      "runs": [
+        "run_3126ccecbb4a4bdfa3a02066ce9ded97"
+      ]
+    },
+    "run": {
+      "run_id": "run_3126ccecbb4a4bdfa3a02066ce9ded97",
+      "status": "finished",
+      "passed": 1,
+      "total": 2,
+      "nodes": [
+        {
+          "node_id": "src/titiler/core/tests/test_rendering.py::test_rendering",
+          "before": "passed",
+          "after": "passed",
+          "duration_ms": 59,
+          "reason": ""
+        },
+        {
+          "node_id": "src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha",
+          "before": "failed",
+          "after": "failed",
+          "duration_ms": 3,
+          "reason": "仍然失败"
+        }
+      ],
+      "added_nodes": [],
+      "blockers": [
+        "STILL_FAILING:src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha"
+      ]
+    },
+    "report": {
+      "suite_id": "suite_812ecc17be084720aaac40ca",
+      "total_cases": 1,
+      "completed": 1,
+      "cases": [
+        {
+          "task_id": "ae89cad4e54c4701b07ff23eab8ade9e",
+          "status": "finished",
+          "revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+          "evidence": [
+            "runs/run_3126ccecbb4a4bdfa3a02066ce9ded97/junit.xml",
+            "runs/run_3126ccecbb4a4bdfa3a02066ce9ded97/pytest.log"
+          ]
+        }
+      ],
+      "passed": 1,
+      "total": 2,
+      "exceptions": [
+        "ae89cad4e54c4701b07ff23eab8ade9e: STILL_FAILING:src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha"
+      ],
+      "metrics": {
+        "local_test_pass_rate": {
+          "numerator": 1,
+          "denominator": 2,
+          "reason": null,
+          "value": 0.5
+        },
+        "mean_resolution_time_ms": {
+          "numerator": 8238,
+          "denominator": 1,
+          "reason": null,
+          "value": 8238.0
+        },
+        "impact_rollback_coverage": {
+          "numerator": 1,
+          "denominator": 1,
+          "reason": null,
+          "value": 1.0
+        },
+        "symbol_reference_accuracy": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        },
+        "first_function_hit_rate": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        }
+      }
+    }
+  }
+}

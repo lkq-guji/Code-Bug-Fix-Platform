@@ -4,9 +4,65 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * AttemptDetail
-         * @description API-06 以同一轮次关联差异、检查和测试记录。
+         * AnalysisQuery
+         * @description 符号模式可列出全部定义，定位模式必须提供问题描述。
          */
+        AnalysisQuery: {
+            /**
+             * Mode
+             * @default symbols
+             * @enum {string}
+             */
+            mode: "symbols" | "locate";
+            /**
+             * Query
+             * @description 限定名、路径或问题描述
+             * @default
+             */
+            query: string;
+            /**
+             * Expected
+             * @description 可选的预期行为
+             * @default
+             */
+            expected: string;
+            /**
+             * Stack
+             * @description 只提取堆栈中的文件和行号，不存储原文
+             * @default
+             */
+            stack: string;
+            /**
+             * Offset
+             * @description 符号列表起点，页长为 30
+             * @default 0
+             */
+            offset: number;
+        };
+        /**
+         * AnalysisResult
+         * @description 页面按实际使用的检索方式展示降级提示。
+         */
+        AnalysisResult: {
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "symbols" | "bm25" | "hybrid";
+            /** Total */
+            total: number;
+            /** Definitions */
+            definitions: number;
+            /** Calls */
+            calls: number;
+            /** Uncertain */
+            uncertain: number;
+            /** Failed */
+            failed: string[];
+            /** Results */
+            results: components["schemas"]["Match"][];
+        };
+        /** AttemptDetail */
         AttemptDetail: {
             /**
              * Attempt Id
@@ -19,6 +75,11 @@ export interface components {
              * @enum {string}
              */
             status: "generating" | "validated" | "testing" | "passed" | "failed" | "rejected";
+            /**
+             * Local Applied
+             * @default false
+             */
+            local_applied: boolean;
             /**
              * Patch Id
              * @description 补丁尚未生成时为空
@@ -66,6 +127,64 @@ export interface components {
              * @enum {string}
              */
             status: "generating" | "validated" | "testing" | "passed" | "failed" | "rejected";
+        };
+        /**
+         * BaselineNode
+         * @description 原始提交上一条 pytest 用例的执行结果。
+         */
+        BaselineNode: {
+            /**
+             * Node Id
+             * @description 包含路径、类名及参数化后缀的完整节点名
+             */
+            node_id: string;
+            /**
+             * Outcome
+             * @description 运行结果分类
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "error" | "skipped" | "missing";
+            /**
+             * Duration Ms
+             * @description 未完成的耗时记为空
+             */
+            duration_ms?: number | null;
+            /**
+             * Reason
+             * @description 脱敏后的失败或跳过原因
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * Call
+         * @description 仅展示范围内的调用点，动态分派单独标记。
+         */
+        Call: {
+            /** File Id */
+            file_id: string;
+            /** Path */
+            path: string;
+            /**
+             * Name
+             * @description 限定名
+             */
+            name: string;
+            /**
+             * Line
+             * @description 实际跳转行号
+             */
+            line: number;
+            /**
+             * Column
+             * @description 调用表达式在该行的 UTF-8 字节偏移，从 0 开始
+             */
+            column: number;
+            /**
+             * Uncertain
+             * @description 仅为动态调用疑点，需人工核实
+             */
+            uncertain: boolean;
         };
         /**
          * CancelTask
@@ -151,6 +270,11 @@ export interface components {
          * @description API-05 首次确认与失败重试共用请求。
          */
         ConfirmTarget: {
+            /**
+             * Diff
+             * @description 人工提供的统一差异，留空调用模型
+             */
+            diff?: string | null;
             /**
              * Candidate Id
              * @description 选定的候选
@@ -437,6 +561,22 @@ export interface components {
              */
             profile: string;
             /**
+             * Nodes
+             * @description 已冻结的逐项测试基线
+             */
+            nodes?: components["schemas"]["BaselineNode"][];
+            /** Failure Hints */
+            failure_hints?: {
+                [key: string]: string[];
+            };
+            /** Auto Profile */
+            auto_profile?: string | null;
+            /**
+             * Test Problem
+             * @description 运行前检查未通过的原因
+             */
+            test_problem?: string | null;
+            /**
              * Blocker
              * @description 完整索引暂不可用的原因
              */
@@ -463,6 +603,73 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "building" | "ready" | "failed";
+        };
+        /** LocalEdit */
+        LocalEdit: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "apply" | "undo";
+            /** Patch Id */
+            patch_id: string;
+            /** Run Id */
+            run_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * Match
+         * @description 检索证据和调用位置均来自同一固定提交。
+         */
+        Match: {
+            /** File Id */
+            file_id: string;
+            /** Path */
+            path: string;
+            /**
+             * Name
+             * @description 限定名
+             */
+            name: string;
+            /**
+             * Line
+             * @description 实际跳转行号
+             */
+            line: number;
+            /** Symbol Id */
+            symbol_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Snippet */
+            snippet: string;
+            /**
+             * Evidence Line
+             * @description 证据片段起始行，独立于定义跳转位置
+             */
+            evidence_line: number;
+            /**
+             * Matched
+             * @description 片段中出现的检索词
+             */
+            matched: string[];
+            /** Lexical */
+            lexical?: number | null;
+            /** Semantic */
+            semantic?: number | null;
+            /** Score */
+            score?: number | null;
+            /**
+             * Frame
+             * @default false
+             */
+            frame: boolean;
+            /** Callers */
+            callers: components["schemas"]["Call"][];
+            /** Callees */
+            callees: components["schemas"]["Call"][];
         };
         /**
          * Metric
@@ -730,6 +937,20 @@ export interface components {
              * @description 测试文件所在的目录
              */
             test_dirs: string[];
+            /**
+             * Test Entries
+             * @description 在固定提交中找到的测试入口
+             */
+            test_entries: {
+                [key: string]: string;
+            };
+            /**
+             * Test Problems
+             * @description 不能运行的测试配置及处理方法
+             */
+            test_problems: {
+                [key: string]: string;
+            };
             /**
              * Suggested Profile
              * @description 按仓库中已提交的测试入口建议
@@ -1044,6 +1265,16 @@ export interface components {
              */
             error?: string | null;
         };
+        /** Success[AnalysisResult] */
+        Success_AnalysisResult_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /** @description 对应接口的业务内容 */
+            data: components["schemas"]["AnalysisResult"];
+        };
         /** Success[AttemptDetail] */
         Success_AttemptDetail_: {
             /**
@@ -1264,6 +1495,49 @@ export interface components {
             /** @description 对应接口的业务内容 */
             data: components["schemas"]["Workspace"];
         };
+        /** Success[bool] */
+        Success_bool_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /**
+             * Data
+             * @description 对应接口的业务内容
+             */
+            data: boolean;
+        };
+        /** Success[dict] */
+        Success_dict_: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /**
+             * Data
+             * @description 对应接口的业务内容
+             */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /** Success[dict[str, str]] */
+        Success_dict_str__str__: {
+            /**
+             * Request Id
+             * @description 同一编号也通过 X-Request-Id 返回。
+             */
+            request_id: string;
+            /**
+             * Data
+             * @description 对应接口的业务内容
+             */
+            data: {
+                [key: string]: string;
+            };
+        };
         /**
          * SuiteCase
          * @description API-15 只登记答案引用，模型不可访问参考内容。
@@ -1433,12 +1707,20 @@ export interface components {
              * @description 单调递增的任务版本
              */
             version: number;
+            /** Issue */
+            issue: string;
+            /** Expected */
+            expected: string;
+            /** Index Id */
+            index_id: string;
             /**
              * Created At
              * Format: date-time
              * @description UTC 创建时间
              */
             created_at: string;
+            /** Suites */
+            suites: string[];
             /**
              * Candidates
              * @description 排名前三的函数
@@ -1511,6 +1793,12 @@ export interface components {
              * @description 单调递增的任务版本
              */
             version: number;
+            /** Issue */
+            issue: string;
+            /** Expected */
+            expected: string;
+            /** Index Id */
+            index_id: string;
             /**
              * Created At
              * Format: date-time
@@ -1545,6 +1833,10 @@ export interface components {
          * @description 用户可见的工作区，仅返回已授权的记录。
          */
         Workspace: {
+            /** Local Repos */
+            local_repos?: {
+                [key: string]: string[];
+            };
             /**
              * Profiles
              * @description 测试配置名与中文说明

@@ -1,0 +1,27 @@
+.F                                                                       [100%]
+================================== FAILURES ===================================
+___________________________ test_auto_partial_alpha ___________________________
+
+    def test_auto_partial_alpha():
+        """A nonzero alpha can still be translucent."""
+        image = ImageData(numpy.ones((1, 16, 16), dtype="uint8"))
+        content, media = render_image(image, colormap={1: (100, 100, 100, 50)})
+>       assert media == "image/png"
+E       AssertionError: assert 'image/jpeg' == 'image/png'
+E         
+E         - image/png
+E         ?        ^
+E         + image/jpeg
+E         ?       + ^
+
+src\titiler\core\tests\test_rendering.py:124: AssertionError
+============================== warnings summary ===============================
+src/titiler/core/tests/test_rendering.py::test_rendering
+src/titiler/core/tests/test_rendering.py::test_rendering
+  <home>\Desktop\major\dasan\实训\Code-Bug-Fix-Platform\backend\var\tile-env\Lib\site-packages\rio_tiler\utils.py:647: RuntimeWarning: invalid value encountered in cast
+    dst.write(mask.astype(data.dtype), indexes=count + 1)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED src/titiler/core/tests/test_rendering.py::test_auto_partial_alpha - As...
+1 failed, 1 passed, 2 warnings in 1.28s

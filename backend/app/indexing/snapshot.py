@@ -42,7 +42,7 @@ def local_repository(root: Path, relative: str) -> Path:
             if not folder.is_dir() or not folder.resolve(strict=True).is_relative_to(root):
                 raise denied
     except (OSError, RuntimeError) as exc:
-        raise ApiError(422, "REPOSITORY_UNAVAILABLE", "找不到本地 Git 仓库，请核对授权根及相对目录") from exc
+        raise ApiError(422, "REPOSITORY_UNAVAILABLE", "找不到本地 Git 仓库，请核对授权根及相对目录，选择含 .git 目录的仓库根目录") from exc
     return folder.parent
 
 
@@ -72,7 +72,7 @@ def git(folder: Path, *args: str, data: bytes | None = None, error: ApiError | N
 
 def resolve_ref(folder: Path, ref: str) -> str:
     """只在登记时把合法引用解析为完整哈希。后续读取不再跟随 HEAD。"""
-    bad_ref = ApiError(422, "REF_UNKNOWN", "提交或分支不存在，请确认仓库至少有一次提交")
+    bad_ref = ApiError(422, "REF_UNKNOWN", "提交或分支不存在，请确认仓库至少有一次提交，核对分支或标签拼写，或使用 HEAD")
     if not REF.fullmatch(ref) or ".." in ref or "//" in ref:
         raise bad_ref
     revision = git(folder, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}", error=bad_ref)

@@ -1,0 +1,196 @@
+{
+  "label": "练习样本（动态生成的临时 Git 仓库，不是真实仓库评测）",
+  "measured_at_utc": "2026-12-25T15:51:24.892275Z",
+  "python_version": "3.11.9",
+  "repository_revision": "77c751ca72b41def3817ba90be5d7e56c2c8e4ce",
+  "baseline": {
+    "run_id": "run_c9f468adda844ff4b9ef0ef994a1a793",
+    "status": "finished",
+    "exit_code": 1,
+    "nodes": [
+      {
+        "node_id": "tests/test_page.py::test_first_page",
+        "outcome": "passed",
+        "duration_ms": 1,
+        "reason": ""
+      },
+      {
+        "node_id": "tests/test_page.py::test_second_page",
+        "outcome": "failed",
+        "duration_ms": 1,
+        "reason": "断言失败"
+      },
+      {
+        "node_id": "tests/test_page.py::test_third_page",
+        "outcome": "failed",
+        "duration_ms": 0,
+        "reason": "断言失败"
+      }
+    ]
+  },
+  "correct_patch": {
+    "patch_id": "patch_9ed41964ba4045249ca998f650dcdacf",
+    "static_checks": [
+      "diff_format",
+      "scope",
+      "change_size",
+      "snapshot_binding",
+      "target_before",
+      "apply_check",
+      "actual_diff",
+      "syntax",
+      "target_after",
+      "function_scope",
+      "cleanup"
+    ],
+    "run_id": "run_d7b6960bf11e40f2a7fa4e4808d36bc9",
+    "detail": {
+      "run_id": "run_d7b6960bf11e40f2a7fa4e4808d36bc9",
+      "status": "finished",
+      "passed": 3,
+      "total": 3,
+      "nodes": [
+        {
+          "node_id": "tests/test_page.py::test_first_page",
+          "before": "passed",
+          "after": "passed",
+          "duration_ms": 0,
+          "reason": ""
+        },
+        {
+          "node_id": "tests/test_page.py::test_second_page",
+          "before": "failed",
+          "after": "passed",
+          "duration_ms": 0,
+          "reason": "原问题修复"
+        },
+        {
+          "node_id": "tests/test_page.py::test_third_page",
+          "before": "failed",
+          "after": "passed",
+          "duration_ms": 0,
+          "reason": "原问题修复"
+        }
+      ],
+      "added_nodes": [],
+      "blockers": []
+    }
+  },
+  "still_failing_patch": {
+    "patch_id": "patch_d3d6b910395a41d6970721057ed0bf57",
+    "run_id": "run_c8aeca14cb9342d39c9c59a4bf090223",
+    "detail": {
+      "run_id": "run_c8aeca14cb9342d39c9c59a4bf090223",
+      "status": "finished",
+      "passed": 1,
+      "total": 3,
+      "nodes": [
+        {
+          "node_id": "tests/test_page.py::test_first_page",
+          "before": "passed",
+          "after": "failed",
+          "duration_ms": 1,
+          "reason": "新增失败"
+        },
+        {
+          "node_id": "tests/test_page.py::test_second_page",
+          "before": "failed",
+          "after": "passed",
+          "duration_ms": 0,
+          "reason": "原问题修复"
+        },
+        {
+          "node_id": "tests/test_page.py::test_third_page",
+          "before": "failed",
+          "after": "failed",
+          "duration_ms": 0,
+          "reason": "仍然失败"
+        }
+      ],
+      "added_nodes": [],
+      "blockers": [
+        "REGRESSION:tests/test_page.py::test_first_page",
+        "STILL_FAILING:tests/test_page.py::test_third_page"
+      ]
+    }
+  },
+  "rejected_test_modification": {
+    "passed": false,
+    "sha256": "b6a9e148b0a93dbb1cc92541cf267d9498561ced4280c1eac061a97a3f85d5b2",
+    "failed_checks": [
+      {
+        "name": "diff_format",
+        "passed": false,
+        "message": "差异块头格式不受支持，或补丁包含多个文件",
+        "path": "app/services/page.py",
+        "line": null
+      }
+    ]
+  },
+  "original_workspace_unchanged": true,
+  "original_source_unchanged": true,
+  "remaining_worktrees": [],
+  "evaluation_report": {
+    "suite_id": "suite_408559eedec643ffa07b84e5",
+    "manifest_hash": "372a77677b8d67b447d170406ec79943a4aff5aa4bbb925ad0f8318c59397fec",
+    "case_count": 1,
+    "report": {
+      "suite_id": "suite_408559eedec643ffa07b84e5",
+      "total_cases": 1,
+      "completed": 1,
+      "cases": [
+        {
+          "task_id": "task_practice",
+          "status": "finished",
+          "revision": "77c751ca72b41def3817ba90be5d7e56c2c8e4ce",
+          "evidence": [
+            "runs/run_c8aeca14cb9342d39c9c59a4bf090223/junit.xml",
+            "runs/run_c8aeca14cb9342d39c9c59a4bf090223/pytest.log"
+          ]
+        }
+      ],
+      "passed": 1,
+      "total": 3,
+      "exceptions": [
+        "task_practice: REGRESSION:tests/test_page.py::test_first_page",
+        "task_practice: STILL_FAILING:tests/test_page.py::test_third_page"
+      ],
+      "metrics": {
+        "local_test_pass_rate": {
+          "numerator": 1,
+          "denominator": 3,
+          "reason": null,
+          "value": 0.3333333333333333
+        },
+        "mean_resolution_time_ms": {
+          "numerator": 4512,
+          "denominator": 1,
+          "reason": null,
+          "value": 4512.0
+        },
+        "impact_rollback_coverage": {
+          "numerator": 0,
+          "denominator": 2,
+          "reason": null,
+          "value": 0.0
+        },
+        "symbol_reference_accuracy": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        },
+        "first_function_hit_rate": {
+          "numerator": 0,
+          "denominator": 0,
+          "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+          "value": null
+        }
+      }
+    },
+    "files": {
+      "json": "report.json",
+      "markdown": "report.md"
+    }
+  }
+}

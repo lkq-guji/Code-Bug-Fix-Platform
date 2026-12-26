@@ -1,0 +1,502 @@
+{
+  "revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+  "browser_suite": {
+    "suite_id": "suite_6283313ea7c2495496078207",
+    "total_cases": 1,
+    "completed": 1,
+    "cases": [
+      {
+        "task_id": "2007bd68a0e744f689ab91a096940ef6",
+        "status": "finished",
+        "revision": "507a96cec8ae16be42a1dacdc77400736ca54299",
+        "evidence": [
+          "runs/run_f9e64ff766854812b90fb3e75e8beaf4/junit.xml",
+          "runs/run_f9e64ff766854812b90fb3e75e8beaf4/pytest.log"
+        ]
+      }
+    ],
+    "passed": 2,
+    "total": 2,
+    "exceptions": [],
+    "metrics": {
+      "local_test_pass_rate": {
+        "numerator": 2,
+        "denominator": 2,
+        "reason": null,
+        "value": 1.0
+      },
+      "mean_resolution_time_ms": {
+        "numerator": 12873,
+        "denominator": 1,
+        "reason": null,
+        "value": 12873.0
+      },
+      "impact_rollback_coverage": {
+        "numerator": 1,
+        "denominator": 1,
+        "reason": null,
+        "value": 1.0
+      },
+      "symbol_reference_accuracy": {
+        "numerator": 32,
+        "denominator": 32,
+        "reason": "TiTiler 核心模块每个已标注索引 27 处直接调用、5 处默认回调，核对目标文件、定义行、限定名及引用类型",
+        "value": 1.0
+      },
+      "first_function_hit_rate": {
+        "numerator": 0,
+        "denominator": 0,
+        "reason": "尚未冻结定位预测与对应人工标注，不计算该指标",
+        "value": null
+      }
+    }
+  },
+  "module_patch": "deepseek/model.diff",
+  "module_tests": [
+    {
+      "node": "src.titiler.core.tests.test_CustomCmap::test_CustomCmap",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_CustomPath::test_CustomPath",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_CustomRender::test_CustomRender",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_algo",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_terrain_algo",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_normalized_index",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_hillshade",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_slope",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_contours",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_terrarium",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_terrainrgb",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_ops",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_math_algorithm[min-min-options0]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_math_algorithm[max-max-options1]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_math_algorithm[median-median-options2]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_math_algorithm[mean-mean-options3]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_math_algorithm[std-std-options4]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_math_algorithm[var-var-options5]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_math_algorithm[sum-sum-options6]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_bitonal_algorithm",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_algorithms::test_grayscale_algorithm",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_cache_middleware::test_cachecontrol_middleware_exclude",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_case_middleware::test_lowercase_middleware",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_case_middleware::test_lowercase_middleware_multiple_values",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_case_middleware::test_lowercase_middleware_url_with_query_parameters",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_tms",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_cmap",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_default",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_bdix",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_assets",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_bands",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_preview_part_params",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_dataset",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_render",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_algo",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_rescale_params",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_dependencies::test_histogram_params",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[png-PNG-image/png]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[npy-NPY-application/x-binary]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[tif-GTiff-image/tiff; application=geotiff]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[jpg-JPEG-image/jpg]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[jpeg-JPEG-image/jpeg]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[jp2-JP2OpenJPEG-image/jp2]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[webp-WEBP-image/webp]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imagetype[pngraw-PNG-image/png]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imageprofile[png]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imageprofile[pngraw]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imageprofile[jpg]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imageprofile[jpeg]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_enums::test_imageprofile[webp]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_TilerFactory",
+      "before": "failure",
+      "after": "failure"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_MultiBaseTilerFactory",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_MultiBandTilerFactory",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_TMSFactory",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_TilerFactory_WithDependencies",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_TilerFactory_WithGdalEnv",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_algorithm",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_path_param_in_prefix",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_AutoFormat_Colormap",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_rescale_dependency",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_dst_crs_option",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_color_formula_dependency",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_colormap_factory",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_factories::test_ogc_maps_cog",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_logger_middleware::test_logger_middleware",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_models::test_tilejson_model",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_rendering::test_rendering",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_rendering::test_auto_partial_alpha",
+      "before": "failure",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_routing::test_withoutCustomRoute",
+      "before": "pytest.xfail",
+      "after": "pytest.xfail"
+    },
+    {
+      "node": "src.titiler.core.tests.test_routing::test_withCustomRoute",
+      "before": "pytest.xfail",
+      "after": "pytest.xfail"
+    },
+    {
+      "node": "src.titiler.core.tests.test_routing::test_register_deps",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_telemetry::test_tracing_disabled_noop",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_telemetry::test_tracing_enabled_but_not_available_warning",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_telemetry::test_tracing_enabled_success_path",
+      "before": "failure",
+      "after": "failure"
+    },
+    {
+      "node": "src.titiler.core.tests.test_timing_middleware::test_timing_middleware_exclude",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_get_dependency_params",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_deserialize_query_params",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_extract_query_params",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_check_query_params",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media0-text/html, application/json;q=0.8-text/html]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media1-application/json, text/html;q=0.8-application/json]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media2-application/json, text/html;q=0.8-None]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media3--None]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media4-application/json;q=1.0, text/html;q=0.8-application/json]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media5-application/json;q=1.0, text/html;q=1.0-application/json]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media6-application/json;q=1.0, text/html;q=1.0-text/html]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media7-*;q=1.0-text/html]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media8-application/json;q=aaa, text/html-text/html]",
+      "before": "passed",
+      "after": "passed"
+    },
+    {
+      "node": "src.titiler.core.tests.test_utils::test_accept_media_type[media9-application/json;q=0.0, text/html-text/html]",
+      "before": "passed",
+      "after": "passed"
+    }
+  ]
+}

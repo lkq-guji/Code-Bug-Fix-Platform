@@ -1,0 +1,5 @@
+# 可选的本地多语向量检索，基础安装不需要下载模型。
+-c requirements.txt
+chromadb>=1,<2
+onnxruntime>=1.20,<2
+tokenizers>=0.21,<1

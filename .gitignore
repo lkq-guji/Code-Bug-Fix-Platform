@@ -39,3 +39,7 @@ artifacts/
 target-repos/
 /evaluation/reference/*
 !/evaluation/reference/README.md
+
+# 仅保留已核对脱敏的固定评测日志
+!/evaluation/evidence/runs/*/pytest.log
+!/evaluation/evidence/deepseek/runs/*/pytest.log
