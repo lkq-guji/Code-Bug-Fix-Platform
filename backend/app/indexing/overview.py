@@ -123,6 +123,10 @@ def overview(index_id, documents):
 def failure_hints(documents, nodes, names):
     """只给出失败测试直接调用且在模块中存在的名称，不能由此断定责任函数。"""
     files = {doc.info.path: doc.text for doc in documents if doc.info.access == "readonly"}
+    return called_functions(files, nodes, names)
+
+
+def called_functions(files, nodes, names=None):
     parsed = {}
     hints = {}
     for item in nodes:
@@ -133,8 +137,8 @@ def failure_hints(documents, nodes, names):
         if not parts:
             continue
         if path == "test_platform_generated.py" and path not in files:
-            name = parts[-1].removeprefix("test_").rsplit("_", 1)[0]
-            if name in names:
+            name = parts[-1].removeprefix("test_").removeprefix("example_").rsplit("_", 1)[0]
+            if names and name in names:
                 hints[key] = [name]
             continue
         if path not in files:
@@ -151,9 +155,44 @@ def failure_hints(documents, nodes, names):
         called = [n.func for n in ast.walk(functions[0]) if isinstance(n, ast.Call)]
         matches = {f.id for f in called if isinstance(f, ast.Name)}
         matches.update(f.attr for f in called if isinstance(f, ast.Attribute))
-        if names & matches:
+        if names is None:
+            hints[key] = sorted(matches)
+        elif names & matches:
             hints[key] = sorted(names & matches)[:8]
     return hints
+
+
+def symptom_evidence(query, keys, name, path, fn, hits):
+    """优先匹配执行逻辑。文档和工具仍可用明确的函数名查找。"""
+    from app.indexing.analysis import terms
+    names = set(terms(name))
+    direct = names & keys
+    score = 7 * len(direct) + min(8, len(hits))
+    evidence = []
+    if direct:
+        evidence.append("函数名匹配 " + "、".join(sorted(direct)[:3]))
+    if keys & {"average", "avg", "mean"} and not re.search(r"资格|审核|奖学金", query):
+        if any(isinstance(node, ast.Div) for node in ast.walk(fn)):
+            score += 9
+            evidence.append("包含除法运算")
+            if names & {"average", "avg", "mean"}:
+                score += 8
+    # 判断分支里的相关变量比说明文字或输出字符串更能反映业务条件。
+    if hits and re.search(r"资格|审核|通过|拒绝|不符合|达到|超过|低于|高于|边界|大于|小于", query):
+        compared = {term for node in ast.walk(fn) if isinstance(node, ast.Compare)
+                    for var in ast.walk(node) if isinstance(var, ast.Name)
+                    for term in terms(var.id)}
+        overlap = compared & keys - {"none", "true", "false"}
+        if overlap:
+            score += 12
+            evidence.append("比较条件涉及 " + "、".join(sorted(overlap)[:3]))
+    if "alpha" in keys and "image" in keys and "image" in names and hits & {"mask", "alpha"}:
+        score += 8
+        evidence.append("处理图像及透明度相关字段")
+    if re.search(r"(^|/)(docs?|examples?|tools|scripts|samples?)/", path.lower()) and not re.search(
+            r"文档|脚本|示例|工具|\bdocs?\b", query.lower()):
+        score -= 15
+    return score, " · ".join(evidence) or "源码匹配 " + "、".join(sorted(hits)[:4])
 
 
 def discover(service, repo_id, query):
@@ -164,7 +203,7 @@ def discover(service, repo_id, query):
     repo = service.repository(repo_id)
     folder = service.location(repo)
     tree = snapshot.list_tree(folder, repo.revision)
-    sources = [e for e in tree if scope.classification(e)[0] == "source" and "/" in e.path]
+    sources = [e for e in tree if scope.classification(e)[0] == "source"]
     chosen, size = [], 0
     for entry in sources:
         if size + entry.size > 32*1024*1024 or len(chosen) >= 2000:
@@ -172,8 +211,24 @@ def discover(service, repo_id, query):
         chosen.append(entry)
         size += entry.size
     keys = set(terms(query+" "+" ".join(v for k,v in VOCAB.items() if k in query)))
+    # 数字描述可提示平均值问题，例如总数与两个不同商对应相邻整数分母。
+    numbers = [float(x) for x in re.findall(r"(?<![\d.])\d{1,9}(?:\.\d{1,6})?(?![\d.])", query)]
+    if len(numbers) == 3 and min(numbers) > 0:
+        total, actual, expected = numbers
+        a, b = round(total / actual), round(total / expected)
+        if min(a, b) > 0 and abs(a-b) == 1 and abs(total/a-actual) <= .005 and abs(total/b-expected) <= .005:
+            keys.update(("average", "mean", "avg"))
     keys.discard("_")
     identifiers = set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]*", query.lower()))
+    # 失败用例可能跨目录调用生产函数。在只读测试内提取直接调用，禁止将测试列为修复目标。
+    test_ids = re.findall(r"[\w./-]+\.py::[\w:]+", query)
+    tests = [e for e in tree if scope.classification(e)[0] == "readonly" and
+             any(t.startswith(e.path + "::") for t in test_ids)][:5]
+    calls = set()
+    if tests:
+        files = {p: b.decode("utf8", "replace") for p, b in snapshot.blobs(folder, tests).items()}
+        nodes = [{"node_id": t, "outcome": "failed"} for t in test_ids]
+        calls = {name.lower() for group in called_functions(files, nodes).values() for name in group}
     matches, skipped, count = [], len(sources)-len(chosen), 0
     for path, raw in snapshot.blobs(folder, chosen).items():
         try:
@@ -189,10 +244,14 @@ def discover(service, repo_id, query):
             name = fn.name.lower()
             exact = name in identifiers
             hits = keys & set(terms(b"\n".join(lines[fn.lineno-1:fn.end_lineno])[:24000].decode("utf8","ignore")))
-            if not hits and not exact:
+            if not hits and not exact and name not in calls:
                 continue
-            score = 1000*exact + 6*len(set(terms(name)) & keys) + len(hits)
+            score, evidence = symptom_evidence(query, keys, name, path, fn, hits)
+            if name in calls:
+                score += 20
+                evidence = "失败用例调用同名函数 " + fn.name
+            score += 1000 * exact
             matches.append(dict(module=str(PurePosixPath(path).parent), path=path, name=fn.name, line=fn.lineno,
-                                score=score, exact=exact, hits=sorted(hits)[:8]))
+                                score=score, evidence=evidence, exact=exact, hits=sorted(hits)[:8]))
     matches.sort(key=lambda m: -m["score"])
     return dict(scanned=count, skipped=skipped, matches=matches[:6])

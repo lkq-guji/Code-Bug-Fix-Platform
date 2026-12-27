@@ -55,7 +55,7 @@ def prepare(service, runtime, index):
     try:
         handoff = service.handoff(index)
         graph = module_map(index, service.verified_scope(index)[1])
-        require(graph.symbols, "没有可解析的符号")
+        require(graph.symbols, "当前目录没有可识别的函数或类，请检查 Python 语法，或换到包含业务代码的目录")
         prepare_baseline(handoff.snapshot, handoff.profile, runtime=runtime, db=db)
         with db:
             for uid, item in graph.symbols.items():
@@ -73,11 +73,6 @@ def prepare(service, runtime, index):
         with db:
             db.execute("UPDATE indexes_registry SET status='failed' WHERE index_id=?", (index,))
         if isinstance(exc, RunnerError):
-            details = (exc.detail or "").split(",")
-            if "COLLECTION_ERROR" in details:
-                raise ApiError(409, exc.code, "测试加载失败。请检查测试代码的导入路径和测试环境中的项目依赖。") from exc
-            if "NO_TESTS" in details:
-                raise ApiError(409, exc.code, "pytest 没有找到可执行的用例，请检查测试文件和函数名，或切换测试入口。") from exc
             raise ApiError(409, exc.code, exc.message) from exc
         raise
     return service.progress(index)
@@ -135,7 +130,7 @@ def create(service, body, key):
     result = analyze(index, files, AnalysisQuery(mode="locate", query=body.issue, expected=body.expected,
                                                 stack=body.stack or ""))
     matches = result.results
-    require(matches, "没有匹配函数，请补充函数名、路径或堆栈行号")
+    require(matches, "当前目录没有匹配项。请补充输入和实际结果，或返回项目使用全仓库定位。")
 
     def save():
         task = uuid4().hex

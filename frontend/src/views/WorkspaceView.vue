@@ -94,7 +94,7 @@ function register(sample = '') {
   const body: Registration = example
     ? { root_key: example.root_key, relative_path: example.relative_path, ref: example.ref }
     : { ...form }
-  return run('正在核对提交和测试目录', async () => {
+  return run('正在接入项目，首次使用普通目录会自动创建本地版本', async () => {
     const result = await api.register(body, requestKey('register', body)).catch(reason => {
       if (example && reason instanceof RequestError && ['REF_UNKNOWN', 'SNAPSHOT_UNAVAILABLE'].includes(reason.code)) {
         throw new RequestError('TiTiler 示例版本不可读，请按 README 第 2 节获取固定提交 ' + example.ref + ' 后重试。', reason.code)
@@ -125,7 +125,7 @@ function register(sample = '') {
 }
 
 /** 只在服务端冻结成功后显示预览。失败重试会得到相同的范围标识。 */
-function freeze(module: string, profile: string, issue='', stack='') {
+function freeze(module: string, profile: string, issue='', stack='', expected='') {
   const current = repo.value
   if (!current || !current.modules.some(item => item.path === module)) return
   const body = { module, profile }
@@ -133,7 +133,7 @@ function freeze(module: string, profile: string, issue='', stack='') {
     const ticket = await api.freeze(current.repo_id, body, requestKey(current.repo_id, body))
     tree.value = await api.preview(ticket.index_id)
     discover.value = !issue
-    if (issue) draft.value = {issue,stack,expected:''}
+    if (issue) draft.value = {issue,stack,expected}
     lastRequest.input = ''
     window.scrollTo(0, 0)
   })

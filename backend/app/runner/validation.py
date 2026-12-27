@@ -347,7 +347,7 @@ def _inspect_applied(
 
     checked = run_git(worktree.path, ["apply", "--check", "--whitespace=nowarn", "-"], input_bytes=raw_diff)
     if checked.returncode != 0:
-        raise _Rejected("apply_check", "补丁无法在当前提交上干净应用", path=parsed.path)
+        raise _Rejected("apply_check", "补丁与当前版本不匹配。请核对路径、原文和上下文行，或根据当前版本重新生成。", path=parsed.path)
     checks.append(PatchCheck(name="apply_check", passed=True, message="临时副本预检通过", path=parsed.path))
 
     applied = run_git(worktree.path, ["apply", "--whitespace=nowarn", "-"], input_bytes=raw_diff)
@@ -423,10 +423,10 @@ def _inspect_applied(
     checks.append(PatchCheck(name="target_after", passed=True, message="修改后仍唯一为同一限定名函数", path=parsed.path, line=after_target.line_start))
     for removed_line in sorted(line for hunk in parsed.hunks for line in hunk.removed):
         if not before_target.line_start <= removed_line <= before_target.line_end:
-            raise _Rejected("function_scope", "删除行超出已确认目标函数范围", path=parsed.path, line=removed_line)
+            raise _Rejected("function_scope", "删除内容超出了所选函数。请仅保留该函数内的修改。", path=parsed.path, line=removed_line)
     for added_line in sorted(line for hunk in parsed.hunks for line in hunk.added):
         if not after_target.line_start <= added_line <= after_target.line_end:
-            raise _Rejected("function_scope", "新增行超出已确认目标函数范围", path=parsed.path, line=added_line)
+            raise _Rejected("function_scope", "新增内容超出了所选函数。请核对缩进和修改位置。", path=parsed.path, line=added_line)
     checks.append(PatchCheck(
         name="function_scope", passed=True, message="全部变更位于确认的目标函数内",
         path=parsed.path, line=after_target.line_start,
@@ -503,7 +503,7 @@ def _validate_once(
         target_path = _normalise_repo_path(target_symbol.path, check="scope")
         normalised_allowed = tuple(_normalise_repo_path(item, check="scope") for item in allowed_paths)
         if parsed.path not in normalised_allowed or target_path != parsed.path:
-            raise _Rejected("scope", "补丁路径不在冻结的授权清单或确认目标内", path=parsed.path)
+            raise _Rejected("scope", "补丁文件与所选函数或授权目录不匹配。请重新选择目标或更正补丁路径。", path=parsed.path)
         checks.append(PatchCheck(name="scope", passed=True, message="路径属于唯一确认的生产源码", path=parsed.path))
         if parsed.changed_lines > MAX_CHANGED_LINES:
             raise _Rejected("change_size", f"增删合计超过 {MAX_CHANGED_LINES} 行上限", path=parsed.path)

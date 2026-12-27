@@ -26,6 +26,7 @@ active = {"x-owner": "core", "x-stage": "active"}
 def workspace(request: Request, user: User, db: Annotated[sqlite3.Connection, Depends(get_db)]) -> WorkspaceService:
     """每次按当前登录者与当前请求连接创建服务。"""
     service = WorkspaceService(db, request.app.state.settings, user.roots)
+    service.runtime = request.app.state.runner
     service.runner_profiles = request.app.state.runner.config.profiles
     service.runner_roots = request.app.state.runner.config.roots
     return service

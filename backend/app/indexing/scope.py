@@ -54,6 +54,8 @@ def modules(tree: list[Entry]) -> list[ModuleOption]:
     for item in tree:
         if classification(item)[0] != "source":
             continue
+        if "/" not in item.path:
+            counts["."] += 1
         for directory in PurePosixPath(item.path).parents:
             if directory != PurePosixPath("."):
                 counts[directory.as_posix()] += 1
@@ -80,7 +82,7 @@ def select_files(tree: list[Entry], module: str, profile: TestProfile) -> list[t
     parents = {d.as_posix() for d in PurePosixPath(module).parents}
     for item in tree:
         path = PurePosixPath(item.path)
-        internal = item.path.startswith(module + "/")
+        internal = "/" not in item.path if module == "." else item.path.startswith(module + "/")
         test = item.path.startswith(profile.tests + "/")
         if profile.entry == "auto_tests" and test_file(item.path):
             test = True

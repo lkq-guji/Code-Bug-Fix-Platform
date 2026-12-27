@@ -23,6 +23,8 @@ from pathlib import Path, PurePosixPath
 from app.config import Settings
 from app.runner.contracts import Baseline, BaselineNode, NodeOutcome, Snapshot
 from app.runner.automatic import prepare_profile
+from app.runner.diagnostics import explain
+from app.runner.repository import save_outcome_flags
 from app.runner.errors import RunnerError
 from app.runner.repository import replace_run_result, write_artifact
 from app.runner.runtime import RunnerProfile, RunnerRuntime
@@ -60,6 +62,8 @@ def _sanitize(text: str, paths: tuple[Path, ...]) -> str:
         cleaned = cleaned.replace(path, "<isolated>")
         cleaned = cleaned.replace(path.replace("\\", "/"), "<isolated>")
         cleaned = cleaned.replace(path.replace("/", "\\"), "<isolated>")
+    cleaned = re.sub(r"""(?i)(['"]?[\w.-]*(?:password|passwd|secret|api[_-]?key|token)['"]?\s*[:=]\s*)['"][^'"\r\n]+['"]""",
+                     r'\1"<redacted>"', cleaned)
     cleaned = re.sub(r"\bgh[pousr]_[A-Za-z0-9]{16,}\b", "<redacted-token>", cleaned)
     cleaned = re.sub(r"\bgithub_pat_[A-Za-z0-9_]{16,}\b", "<redacted-token>", cleaned)
     cleaned = re.sub(r"\bsk-[A-Za-z0-9_-]{16,}\b", "<redacted-token>", cleaned)
@@ -485,13 +489,13 @@ def prepare_baseline(
                 "UPDATE runs SET status='failed',exit_code=NULL WHERE run_id=? AND status='running'", (run_id,),
             )
             connection.commit()
-            raise RunnerError("BASELINE_FAILED", f"基线采集失败：{exc.message}", detail=exc.code) from exc
+            raise RunnerError("BASELINE_FAILED", f"修复前测试未启动。{exc.message}", detail=exc.code) from exc
         except Exception as exc:
             connection.execute(
                 "UPDATE runs SET status='failed',exit_code=NULL WHERE run_id=? AND status='running'", (run_id,),
             )
             connection.commit()
-            raise RunnerError("BASELINE_FAILED", "基线采集遇到未预期错误") from exc
+            raise RunnerError("BASELINE_FAILED", "修复前测试异常中断，请核对测试环境、磁盘空间和临时目录权限。") from exc
         finally:
             if worktree is not None and worktree.cleanup_report is None:
                 report = worktree.cleanup()
@@ -500,7 +504,9 @@ def prepare_baseline(
 
         if outcome.status != "finished":
             codes = ",".join(outcome.flags) or outcome.status
-            raise RunnerError("BASELINE_FAILED", "基线运行未正常完成，不能冻结节点清单", detail=codes)
+            save_outcome_flags(active_runtime, run_id, outcome.status, outcome.flags)
+            message = explain(active_runtime, run_id, outcome.status, outcome.exit_code, outcome.flags)
+            raise RunnerError("BASELINE_FAILED", message, detail=codes)
         return Baseline(
             baseline_id=run_id, index_id=snapshot.index_id, profile=profile, nodes=outcome.nodes,
         )

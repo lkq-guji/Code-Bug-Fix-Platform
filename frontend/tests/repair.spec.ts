@@ -11,6 +11,7 @@ test('TiTiler 真实缺陷、范围阻断与未修复', async ({ browser, baseUR
   const pause = () => page.waitForTimeout(1500)
   try {
     await page.goto('/')
+    if (!await page.locator('.entry-form').isVisible()) await page.locator('.manual-entry > summary').click()
     await page.getByPlaceholder('例如 titiler 或 examples/shop').fill('tiles')
     await page.locator('.entry-form summary').click()
     await page.getByPlaceholder('HEAD').fill('507a96cec8ae16be42a1dacdc77400736ca54299')

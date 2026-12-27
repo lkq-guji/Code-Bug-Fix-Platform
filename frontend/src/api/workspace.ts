@@ -37,6 +37,8 @@ export function messageOf(reason: unknown): string {
   if (reason instanceof RequestError) {
     return reason.message + (reason.requestId ? ' · 请求 ' + reason.requestId.slice(0, 8) : '')
   }
+  if (reason instanceof Error && ['TimeoutError','AbortError'].includes(reason.name))
+    return '等待服务响应超时。操作可能仍在进行，请先刷新进度，避免重复提交。'
   return '暂时无法访问本机服务，请确认后端已启动后重试'
 }
 
@@ -52,7 +54,11 @@ export async function send<T>(path: string, method = 'GET', body?: object, key?:
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(path.endsWith('/prepare') ? 240000 : 120000),
   })
   if (response.status === 204) return undefined as T
-  const result = await response.json()
+  const result = await response.json().catch(() => {
+    if ([502,503,504].includes(response.status))
+      throw new RequestError('后端服务暂不可用，请确认服务已启动后刷新。','SERVICE_DOWN')
+    throw new RequestError('服务返回格式异常，请确认前后端版本一致后刷新。','INVALID_RESPONSE')
+  })
   if (!response.ok) {
     const error = result.error as Models['ErrorDetail'] | undefined
     // 只重试业务执行前被会话校验拦下的请求，保留原写入键。
@@ -83,6 +89,19 @@ export const api = {
   file: (id: string, file: string) => send<FilePreview>('/indexes/' + id + '/preview/' + file),
 }
 
-export type Hit = {module:string; path:string; line:number; name:string; hits:string[]; exact:boolean}
+export type Hit = {module:string; path:string; line:number; name:string; hits:string[]; exact:boolean; score:number; evidence:string}
 export const discoverRepo = (id:string,query:string) =>
   send<{scanned:number; skipped:number; matches:Hit[]}>('/repositories/'+id+'/discover','POST',{mode:'locate',query})
+
+export function inModule(path:string, module:string) {
+  return module==='.' ? !path.includes('/') : path.startsWith(module+'/')
+}
+
+/** 弱匹配仅供浏览。已有同名函数或本目录有接近的候选时保留当前范围。 */
+export function outsideHit(matches:Hit[], module:string) {
+  const first = matches[0]
+  const local = matches.find(m=>inModule(m.path,module))
+  if (!first || first === local || local?.exact) return
+  if (first.exact || (first.score >= 10 && first.score >= (local?.score ?? 0)+4)) return first
+}
+export const defaultExpected = '按问题描述纠正异常，保留原本正常的行为'

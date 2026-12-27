@@ -39,7 +39,9 @@ def publish(service, runtime, aid, body, key):
     if old := key.lookup(db):
         return read(old)
     index, repo = service.registered(task["index_id"])
-    require(index["profile"] != "auto_checks", "自动生成的检查不能代替项目原有测试发布 PR")
+    evidence = ("Platform-generated checks only (may cover syntax only). "
+                "No project tests. Verify behavior manually before merging.\n"
+                if index["profile"] == "auto_checks" else "")
     info = attempt(service, runtime, aid)
     require(info.status == "passed" and body.patch_id == info.patch_id and info.runs and info.runs[-1] == body.run_id
             and repo.revision == body.base_revision, "审批与补丁、最新运行或提交不一致")
@@ -77,7 +79,7 @@ def publish(service, runtime, aid, body, key):
     url = None
     try:
         url = remote(settings, destination, repo.revision, "repair/"+pid, path, content,
-                     f"{result.passed}/{result.total} passed\n" + "\n".join(info.impact) + "\n" + info.rollback)
+                     f"{evidence}{result.passed}/{result.total} passed\n" + "\n".join(info.impact) + "\n" + info.rollback)
         status = "published"
     except Exception:
         status = "unknown"

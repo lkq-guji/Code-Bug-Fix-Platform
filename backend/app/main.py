@@ -65,7 +65,7 @@ def create_app(settings: Settings | None = None, runner: RunnerRuntime | None = 
     application.state.runner = runner or RunnerRuntime.from_settings(config)
     # 自动模式仅复用本机已授权的 pytest 解释器和仓库根。
     runtime = application.state.runner
-    if config.local_workspace and "pytest" in runtime.config.profiles:
+    if "pytest" in runtime.config.profiles:
         generic = runtime.config.profiles["pytest"]
         config.profiles = dict(config.profiles)
         for name, label in (("auto_checks", "自动生成的检查"), ("auto_tests", "自动发现的项目测试")):

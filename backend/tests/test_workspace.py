@@ -359,3 +359,48 @@ def test_line_endings_and_unrepresentable_text(newline):
     ]
     assert decode_source(b"# coding: unicode_escape\n#\\uD800\n", python=True) is None
     assert decode_source(b"# coding: unicode_escape\n#\\x00\n", python=True) is None
+
+
+async def test_plain_folder_first_commit(repo, client):
+    folder = repo.parent / "新项目"
+    folder.mkdir()
+    for name, text in {
+        "main.py": "def add(x): return x + 1\n", "test_main.py": "def test_add(): pass\n",
+        "sub/helper.py": "def extra(): pass\n", ".gitignore": "ignored.py\n",
+        "ignored.py": "ignored = 1", ".env": "ignored", "cache.pyc": "ignored",
+        "auth.py": "API_KEY='sample-value'", "credentials.py": "data=1",
+        "venv/lib.py": "class V: pass", "private/data.txt": "no",
+    }.items():
+        path = folder/name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(text.encode())
+    assert (await client.get(BASE+"/workspace")).is_success
+    assert not (folder/".git").exists()
+    body = dict(root_key="course", relative_path=folder.name, ref="HEAD")
+    response = await client.post(BASE+"/repositories",json=body)
+    assert response.status_code == 201, response.text
+    data = response.json()["data"]
+    assert git(folder,"remote") == ""
+    assert set(git(folder,"ls-files").splitlines()) == {".gitignore","main.py","sub/helper.py","test_main.py"}
+    assert git(folder,"rev-parse","HEAD") == data["revision"]
+    base = BASE+"/repositories/"+data["repo_id"]
+    hit = (await client.post(base+"/discover",json=dict(mode="locate",query="add"))).json()["data"]["matches"][0]
+    assert hit["module"] == "." and hit["path"] == "main.py"
+    result = await client.post(base+"/indexes",json=dict(module=".",profile="page"))
+    assert result.status_code == 202, result.text
+    assert git(folder,"rev-list","--count","HEAD") == "1"
+    (folder/"main.py").write_bytes(b"changed = True\n")
+    response = await client.post(BASE+"/repositories",json=body,headers={"Idempotency-Key":"repeat-project"})
+    assert response.json()["data"]["revision"] == data["revision"]
+    assert (folder/"main.py").read_bytes() == b"changed = True\n"
+
+
+async def test_no_init_on_bad_project(repo, client):
+    for path, ref in [("no-code","HEAD"),("bad-version","other"),(repo.name+"/nested","HEAD")]:
+        folder = repo.parent/path
+        folder.mkdir()
+        (folder/"main.py").write_bytes(b"password = 'test-only'" if path=="no-code" else b"x=1")
+        body = dict(root_key="course", relative_path=path, ref=ref)
+        response = await client.post(BASE+"/repositories", json=body)
+        assert response.status_code == 422, response.text
+        assert not (folder/".git").exists()

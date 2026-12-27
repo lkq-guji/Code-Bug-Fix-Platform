@@ -1,0 +1,37 @@
+import { test, expect } from '@playwright/test'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+test('大量项目可搜索，普通项目首次点击自动建仓并按根目录定位', async ({page}) => {
+  const root = process.env.PLAIN_TEST_ROOT!
+  const git = join(root,'我的计算器','.git')
+  const button = (name:string) => page.getByRole('button',{name,exact:true})
+  await page.goto('/')
+  const search = page.getByLabel('搜索项目名称')
+  await expect(search).toBeVisible()
+  expect(existsSync(git)).toBe(false)
+  const list=page.locator('.project-list')
+  await expect.poll(()=>list.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true)
+  await button('下一组项目').click()
+  await expect.poll(()=>list.evaluate(e=>e.scrollTop)).toBeGreaterThan(0)
+  await button('上一组项目').click()
+  await expect.poll(()=>list.evaluate(e=>e.scrollTop)).toBe(0)
+  await page.setViewportSize({width:390,height:844})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  await search.fill('不存在的项目')
+  await button('清空搜索').click()
+  await search.fill('计算器')
+  await expect(page.locator('.local-choice')).toHaveCount(1)
+  await page.locator('.local-choice').click()
+  await expect(page.getByText(/已创建本地 Git 版本/)).toBeVisible()
+  expect(existsSync(git)).toBe(true)
+  await page.setViewportSize({width:1366,height:860})
+  await page.getByLabel('全仓库问题描述').fill('add 计算错误')
+  await button('全仓库定位').click()
+  await expect(page.locator('.hit').first()).toContainText('main.py')
+  await button('按推荐位置开始修复').click()
+  await button('运行修复前测试').click()
+  await expect(page.locator('.repair')).toContainText('平台生成了',{timeout:30000})
+  await button('查找相关函数').click()
+  await expect(page.locator('.candidate').first()).toContainText('add',{timeout:45000})
+})

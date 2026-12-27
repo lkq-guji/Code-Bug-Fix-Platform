@@ -42,6 +42,7 @@ class RunDetail(RunReceipt):
     total: int = Field(ge=0, description="基线节点总数")
     nodes: list[NodeComparison] = Field(description="运行中可返回部分已完成项")
     added_nodes: list[NodeComparison] = Field(default_factory=list, description="新增节点")
+    diagnosis: str | None = Field(default=None, description="运行中断时的原因和建议操作")
     blockers: list[str] = Field(default_factory=list, description="阻止提交的原因")
 
     @model_validator(mode="after")

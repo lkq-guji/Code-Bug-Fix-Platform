@@ -88,8 +88,6 @@ def create_suite(
                 """,
                 (item.task_id, body.repo_id),
             ).fetchone()
-            if task and task["profile"] == "auto_checks":
-                raise ApiError(409, "GENERATED_CHECKS", "自动检查单独展示，不计入项目既有测试通过率")
             if task is None:
                 raise ApiError(409, "SUITE_CONFLICT", "用例任务不存在或不属于所选仓库", field="cases")
 
@@ -290,6 +288,10 @@ def build_report(db: sqlite3.Connection, suite_id: str) -> SuiteReport:
     rows = db.execute(
         "SELECT case_id,task_id FROM suite_cases WHERE suite_id=? ORDER BY case_id", (suite_id,),
     ).fetchall()
+    generated = {row[0] for row in db.execute(
+        """SELECT c.task_id FROM suite_cases c JOIN tasks t ON t.task_id=c.task_id
+           JOIN indexes_registry i ON i.index_id=t.index_id
+           WHERE c.suite_id=? AND i.profile='auto_checks'""", (suite_id,))}
     bundles = [_bundle_for_case(db, row) for row in rows]
     exceptions: list[str] = []
     for bundle in bundles:
@@ -310,7 +312,9 @@ def build_report(db: sqlite3.Connection, suite_id: str) -> SuiteReport:
     measured = [item for item in bundles if item.total > 0 and item.run_status in {"finished", "failed", "timed_out", "interrupted"}]
     passed = sum(item.passed for item in measured)
     total = sum(item.total for item in measured)
-    local_pass = _metric(passed, total, "没有可统计的隔离测试节点")
+    original = [item for item in measured if item.task_id not in generated]
+    local_pass = _metric(sum(i.passed for i in original), sum(i.total for i in original),
+                         "没有项目自带测试，自动生成的用例单独统计" if generated else "没有可统计的隔离测试节点")
 
     durations: list[int] = []
     for bundle in bundles:
@@ -350,7 +354,10 @@ def build_report(db: sqlite3.Connection, suite_id: str) -> SuiteReport:
         "symbol_reference_accuracy": reference_accuracy(db, suite_id),
         "first_function_hit_rate": _metric(0, 0, unavailable_location),
     }
-    if local_pass.denominator == 0:
+    if generated:
+        metrics["generated_test_pass_rate"] = _metric(
+            passed - local_pass.numerator, total - local_pass.denominator, "尚无自动测试结果")
+    if local_pass.denominator == 0 and not generated:
         exceptions.append("local_test_pass_rate: 分母为零，无法计算")
     if mean_duration.denominator == 0:
         exceptions.append("mean_resolution_time_ms: 分母为零，无法计算")
@@ -386,6 +393,9 @@ def render_markdown(report: SuiteReport) -> str:
         "| 指标 | 分子 | 分母 | 数值 | 说明 |",
         "| --- | ---: | ---: | ---: | --- |",
     ]
+    if "generated_test_pass_rate" in report.metrics:
+        lines[4] = f"- 全部检查通过：{report.passed} / {report.total}（自动生成用例单独统计，可能仅覆盖语法）"
+        lines.insert(5, "- generated_test_pass_rate 为平台生成的测试，未计入项目自带测试通过率。")
     for name, metric in report.metrics.items():
         rendered = "不可计算" if metric.value is None else f"{metric.value:.6f}"
         reason = (metric.reason or "").replace("|", "\\|").replace("\n", " ")

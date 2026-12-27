@@ -26,6 +26,7 @@ test('登记固定提交，桌面和窄屏均能跳转到真实函数并恢复�
   await capture('empty')
   await button('我的仓库').click()
   // 错误请求留在表单，方便订正路径。示例走与普通登记相同的业务接口。
+  if (!await page.locator('.entry-form').isVisible()) await page.locator('.manual-entry > summary').click()
   await page.getByPlaceholder('例如 titiler 或 examples/shop').fill('../outside')
   await button('选择模块').click()
   await expect(page.getByRole('alert')).toContainText('相对目录')
@@ -162,6 +163,7 @@ test('登记固定提交，桌面和窄屏均能跳转到真实函数并恢复�
   })
   await button('刷新').click()
   await expect(page.getByText(/未找到示例/)).toBeVisible()
+  if (!await pathInput.isVisible()) await page.locator('.manual-entry > summary').click()
   await expect(pathInput).toBeVisible()
   await page.unroute('**/api/v1/workspace')
   await button('刷新').click()

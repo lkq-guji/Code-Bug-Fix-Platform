@@ -5,13 +5,14 @@ import examplePatch from '../alpha.diff?raw'
 import { computed, ref, onBeforeUnmount } from 'vue'
 import TestFeedback from './TestFeedback.vue'
 import UiButton from '../components/UiButton.vue'
-import { discoverRepo, api, connect, send, messageOf, type Preview } from '../api/workspace'
+import { inModule, defaultExpected, outsideHit, discoverRepo, type Hit, api, connect, send, messageOf, type Preview } from '../api/workspace'
 import type { components } from '../api/schema'
 
 const metricNames: Record<string, string> = {
   symbol_reference_accuracy: '符号引用定位正确率',
   impact_rollback_coverage: '影响范围与撤销方法覆盖率',
-  local_test_pass_rate: '局部测试通过率',
+  local_test_pass_rate: '项目自带测试通过率',
+  generated_test_pass_rate: '平台生成测试通过率',
   mean_resolution_time_ms: '平均任务耗时',
   first_function_hit_rate: '首位函数命中率',
 }
@@ -24,7 +25,7 @@ async function automate() {
   if (!scope.auto_profile) return
   const ticket = await api.freeze(scope.repo_id, {module:scope.module, profile:scope.auto_profile}, crypto.randomUUID())
   await post('/indexes/'+ticket.index_id+'/prepare', {})
-  emit('prepared', await api.preview(ticket.index_id), {issue:issue.value, expected:expected.value, stack:stack.value})
+  emit('prepared', await api.preview(ticket.index_id), {issue:issue.value, expected:expected.value || defaultExpected, stack:stack.value})
 }
 const alphaExample = snapshot.revision === '507a96cec8ae16be42a1dacdc77400736ca54299'
 function useFailure(id:string) {
@@ -86,7 +87,7 @@ function explain(candidate: M['Candidate']) {
   const snippet = lines.join('\n')
   const terms = (task.value?.issue + ' ' + task.value?.expected).match(/[a-zA-Z][a-zA-Z0-9_]+/g) || []
   const hits = [...new Set(terms.filter(word => snippet.toLowerCase().includes(word.toLowerCase())))]
-  if (ranking.includes('栈帧命中')) return '报错信息指向这里，建议先检查对应代码。'
+  if (ranking.includes('栈帧命中')) return '定位线索指向这里，建议先检查对应代码。'
   if (hits.length) return '代码片段中出现了问题里的 ' + hits.slice(0, 3).join('、') + '。'
   if (ranking.startsWith('hybrid') && !ranking.includes('语义 —')) return '语义检索发现了与问题描述相近的代码。'
   return '关键词检索找到了相关代码，请展开核对。'
@@ -163,6 +164,7 @@ async function list(showDeleted = deleted.value) {
 }
 function reset() {
   redirect.value=undefined
+  alternatives.value=[]
   window.clearTimeout(timer)
   task.value = attempt.value = run.value = report.value = undefined
   targets.value = {}
@@ -192,7 +194,7 @@ async function openTask(id: string) {
     const original = data.candidates.find(c=>attempt.value?.impact?.[0]?.endsWith(' · '+c.symbol))
     if (original) selected.value=original.id
   }
-  if (!generated && data.status === 'review') targets.value = await send<Record<string,string>>('/publication-targets')
+  if (data.status === 'review') targets.value = await send<Record<string,string>>('/publication-targets')
   await list()
   if (['testing','generating'].includes(data.status)) {
     function poll() {
@@ -203,25 +205,59 @@ async function openTask(id: string) {
     timer=window.setTimeout(poll,1600)
   }
 }
+async function latestVersion() {
+  const repo = await api.register({root_key:snapshot.root_key, relative_path:snapshot.relative_path, ref:'HEAD'},crypto.randomUUID())
+  if (repo.revision === snapshot.revision) {
+    await progress()
+    return
+  }
+  if (!repo.modules.some(m=>m.path === scope.module)) {
+    leaveFor('version')
+    return
+  }
+  const ticket = await api.freeze(repo.repo_id,{module:scope.module, profile:repo.suggested_profile},crypto.randomUUID())
+  emit('prepared', await api.preview(ticket.index_id), {
+    issue:issue.value, expected:expected.value || defaultExpected, stack:'',
+  })
+}
 async function prepare() {
   const poll = window.setInterval(() => progress().catch(() => {}), 1500)
   try { await post(index+'/prepare', {}) }
   finally { clearInterval(poll); await progress() }
 }
-const redirect = ref<{module:string; name:string; stack:string}>()
+const redirect = ref<Hit>()
+const alternatives = ref<Hit[]>([])
+async function relocate() {
+  const current = task.value!
+  const result = await discoverRepo(scope.repo_id,current.issue)
+  if (!result.matches.length) throw new Error('暂未找到相关函数。请补充触发问题的操作、输入或实际输出。')
+  reset()
+  issue.value=current.issue
+  expected.value=current.expected
+  stack.value=''
+  redirect.value=result.matches[0]
+  alternatives.value=result.matches.slice(1)
+  modal.value?.scrollTo(0,0)
+}
 async function switchScope() {
   const hit=redirect.value!
-  const ticket=await api.freeze(scope.repo_id,{module:hit.module,profile:scope.profile},crypto.randomUUID())
-  emit('prepared',await api.preview(ticket.index_id),{issue:issue.value,expected:expected.value,stack:hit.stack})
-}
-async function create() {
-  const found=await discoverRepo(scope.repo_id,issue.value)
-  const hit=found.matches[0]
-  if (hit?.exact && !found.matches.some(m=>m.exact && m.path.startsWith(scope.module+'/'))) {
-    redirect.value={module:hit.module,name:hit.name,stack:hit.path+':'+hit.line}
+  if (inModule(hit.path,scope.module)) {
+    stack.value=hit.path+':'+hit.line
+    await create(true)
     return
   }
-  const row = await post<M['TaskReceipt']>('/tasks', { index_id:scope.index_id, issue:issue.value, expected:expected.value, stack:stack.value })
+  const ticket=await api.freeze(scope.repo_id,{module:hit.module,profile:scope.profile},crypto.randomUUID())
+  emit('prepared',await api.preview(ticket.index_id),{issue:issue.value,expected:expected.value || defaultExpected,stack:hit.path+':'+hit.line})
+}
+async function create(keepScope=false) {
+  if (!keepScope && !stack.value.trim()) {
+    const {matches}=await discoverRepo(scope.repo_id,issue.value)
+    redirect.value=outsideHit(matches,scope.module)
+    if (redirect.value) { alternatives.value=matches.slice(1); return }
+    const best=matches[0]
+    if (best && inModule(best.path,scope.module) && best.score>=10) stack.value=best.path+':'+best.line
+  }
+  const row = await post<M['TaskReceipt']>('/tasks', { index_id:scope.index_id, issue:issue.value, expected:expected.value.trim() || defaultExpected, stack:stack.value })
   await openTask(row.task_id)
   modal.value?.scrollTo(0, 0)
 }
@@ -253,7 +289,7 @@ async function publish() {
 async function exportSuite() {
   const t = task.value!
   const suite = await post<M['SuiteReceipt']>('/suites', { name:'单模块验收 '+t.task_id.slice(0,8), repo_id:scope.repo_id,
-    cases:[{ case_id:t.task_id, task_id:t.task_id, truth_ref:truth.value, source_type:source.value }] })
+    cases:[{ case_id:t.task_id, task_id:t.task_id, truth_ref:truth.value || t.task_id, source_type:source.value }] })
   await openTask(t.task_id)
   await loadReport(suite.suite_id)
 }
@@ -264,7 +300,7 @@ function show(draft?: { issue: string; expected: string; stack: string }) {
   if (draft && !busy.value) {
     reset()
     issue.value = draft.issue
-    expected.value = draft.expected
+    expected.value = draft.expected === defaultExpected ? '' : draft.expected
     stack.value = draft.stack
   }
   page.value = 'repair'
@@ -312,8 +348,8 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         </li>
       </ol>
       <UiButton size="small" @click="stop(); page='source'">返回源码</UiButton></header>
-    <p v-if="error" class="feedback" role="alert">{{ error }}</p><p v-if="busy" role="status">{{ busy }}</p>
-    <p v-if="generated">辅助检查不代表项目原有测试，不能用于课程评分或发布 PR。</p>
+    <p v-if="error && (task || !canWrite || scope.auto_profile || scope.test_problem || scope.status !== 'failed')" class="feedback" role="alert">{{ error }}</p><p v-if="busy" role="status">{{ busy }}</p>
+    <p v-if="generated">测试来源 · 平台自动生成。修复前后使用同一组用例，报告和草稿 PR 会标注来源。</p>
     <fieldset :disabled="!!busy">
       <aside>
         <UiButton v-if="canWrite" @click="newTask">新建任务</UiButton>
@@ -358,38 +394,61 @@ onBeforeUnmount(() => window.clearTimeout(timer))
           </details>
         </template>
         <template v-else-if="scope.status!=='ready'">
-          <p v-if="generated">将在隔离副本重新生成辅助检查。</p>
+          <p v-if="generated">平台会在临时副本中自动生成并运行测试，无需手动编写测试文件。</p>
           <p v-else>运行一次项目自带的测试，记录哪些通过、哪些失败。修复后会再跑一遍，检查问题是否解决。</p>
           <p>测试会在本机执行仓库中的代码，请确认你信任这个仓库。</p>
-          <p v-for="e in scope.errors" :key="e">{{ e }}</p>
-          <UiButton variant="primary" :disabled="scope.status==='building'" @click="act('正在分析源码并运行修复前测试',prepare)">运行修复前测试</UiButton>
-          <UiButton @click="act('刷新',async()=>{await progress()})">刷新进度</UiButton>
+          <div v-if="scope.status==='failed'" class="baseline-error">
+            <strong>修复前测试未完成 · {{ snapshot.relative_path }} / {{ scope.module === '.' ? '根目录' : scope.module }}</strong>
+            <p v-if="error" role="alert">{{ error }}</p>
+            <p v-for="e in scope.errors" v-show="!error || !error.includes(e)" :key="e">{{ e }}</p>
+            <p v-if="scope.current_head">当前使用 {{ snapshot.revision.slice(0,8) }}，本地最新版本为 {{ scope.current_head.slice(0,8) }}。切换后保留问题描述和旧记录。</p>
+            <div class="row">
+              <UiButton v-if="scope.current_head" variant="primary" @click="act('正在读取本地最新版本',latestVersion)">切换到最新版本</UiButton>
+              <UiButton v-else @click="leaveFor('version')">切换仓库版本</UiButton>
+              <UiButton @click="leaveFor('locate')">继续定位问题</UiButton>
+              <UiButton @click="leaveFor('configure')">重新检测测试</UiButton>
+            </div>
+          </div>
+          <div class="row">
+            <UiButton :variant="scope.current_head?'secondary':'primary'" :disabled="scope.status==='building'" @click="act('正在分析源码并运行修复前测试',prepare)">{{ scope.current_head ? '重试旧版本' : '运行修复前测试' }}</UiButton>
+            <UiButton @click="act('刷新',async()=>{await progress()})">刷新进度</UiButton>
+          </div>
         </template>
         <template v-else>
-          <p v-if="generated">已生成 {{ scope.nodes?.length }} 项辅助检查，其中 {{ scope.nodes?.filter(n=>n.node_id.includes('test_validate_')).length }} 项为边界检查。其余只检查语法。</p>
-          <p v-else>已记录修复前的测试结果。核对下面两项，系统会根据描述查找相关函数。</p>
+          <p v-if="generated">平台生成了 {{ scope.nodes?.length }} 项测试，其中 {{ scope.nodes?.filter(n=>n.node_id.includes('::test_syntax[')).length }} 项检查语法，其余根据函数说明检查边界或示例。</p>
+          <p v-else>已记录修复前的测试结果。可直接沿用问题描述继续修复。</p>
           <p>通过 {{ scope.nodes?.filter(n=>n.outcome==='passed').length }} 项 · 失败 {{ scope.nodes?.filter(n=>['failed','error'].includes(n.outcome)).length }} 项</p>
+          <details v-if="scope.nodes?.some(n=>['failed','error'].includes(n.outcome))"><summary>查看失败记录或选一条填写问题</summary>
           <div v-for="n in scope.nodes?.filter(n=>['failed','error'].includes(n.outcome))" :key="n.node_id">
             <code>{{ n.node_id }}</code>
             <p v-if="scope.failure_hints?.[n.node_id]">检查中涉及的函数 · {{ scope.failure_hints[n.node_id].join('、') }}</p>
             <UiButton @click="useFailure(n.node_id)">用这条失败记录填写问题</UiButton>
           </div>
+          </details>
           <details><summary>修复前测试 · {{ scope.nodes?.length }} 项</summary>
             <code v-for="n in scope.nodes" :key="n.node_id">{{ states[n.outcome] || n.outcome }} · {{ n.node_id }}</code>
           </details>
           <div class="delivery" v-if="redirect">
-            <strong>{{ redirect.name }} 定义在另一个目录</strong><p>{{ redirect.module }}</p>
-            <UiButton @click="act('切换分析范围',switchScope)">切换到该模块并保留问题</UiButton>
+            <strong>全仓库推荐 · {{ redirect.name }}</strong><p>{{ redirect.path }} · 第 {{ redirect.line }} 行 · {{ redirect.evidence }}</p>
+            <UiButton variant="primary" @click="act('切换分析范围',switchScope)">按推荐位置继续</UiButton>
+            <UiButton @click="act('本地检索中',()=>create(true))">仍在当前目录查找</UiButton>
+            <details v-if="alternatives.length">
+              <summary>查看其他可能位置</summary>
+              <p v-for="hit in alternatives" :key="hit.path+hit.line">
+                <UiButton @click="redirect=hit; act('切换分析范围',switchScope)">{{ hit.name }} · {{ hit.path }} · {{ hit.line }}</UiButton>
+                {{ hit.evidence }}
+              </p>
+            </details>
           </div>
-          <label>问题描述<textarea v-model="issue" @input="redirect=undefined" maxlength="4000" placeholder="实际现象、触发条件和复现步骤" /></label>
-          <label>预期结果<textarea v-model="expected" maxlength="1500" /></label>
-          <details><summary>补充报错信息（选填）</summary><textarea v-model="stack" aria-label="报错信息" placeholder="粘贴已去除敏感信息的报错内容" /></details>
-          <UiButton variant="primary" :disabled="!issue.trim()||!expected.trim()" @click="act('本地检索中',create)">查找相关函数</UiButton>
+          <label>问题描述<textarea v-model="issue" @input="redirect=undefined; if (/^[^\n]+\.py:\d+$/.test(stack)) stack=''" maxlength="4000" placeholder="实际现象、触发条件和复现步骤" /></label>
+          <label>预期结果（选填）<textarea placeholder="如果问题中已说明，可留空" v-model="expected" maxlength="1500" /></label>
+          <details><summary>定位位置或报错信息（选填）</summary><textarea v-model="stack" aria-label="报错信息" placeholder="粘贴已去除敏感信息的报错内容" /></details>
+          <UiButton variant="primary" :disabled="!issue.trim()" @click="act('本地检索中',create)">查找相关函数</UiButton>
         </template>
       </section>
       <section v-else :key="task.task_id+task.status">
         <div class="task-heading">
-          <h2>{{ attempt?.local_applied ? '已写入本地仓库' : canRecheck ? '临时副本检查未完成' : !current && attempt ? '查看历史轮次' : run && task.status==='failed' ? '本轮验证未通过' : latest && !attempt?.diff && task.status==='failed' ? '本轮未生成补丁' : available && !latest && canWrite ? '从哪个函数开始修复？' : states[task.status] }}</h2>
+          <h2>{{ attempt?.local_applied ? '已写入本地仓库' : canRecheck ? '临时副本检查未完成' : !current && attempt ? '查看历史轮次' : run && task.status==='failed' ? '本轮验证未通过' : latest && !attempt?.diff && task.status==='failed' ? '本轮未生成补丁' : available && !latest && canWrite ? '已推荐修复位置' : states[task.status] }}</h2>
           <details class="more">
             <summary>任务管理</summary>
             <div>
@@ -403,6 +462,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
           <dt>遇到的问题</dt><dd>{{ task.issue }}</dd>
           <dt>希望的结果</dt><dd>{{ task.expected }}</dd>
         </dl>
+        <UiButton v-if="canWrite && ['failed','interrupted','awaiting_target','rejected'].includes(task.status)" @click="act('正在重新查找相关代码',relocate)">带着原问题重新全仓库定位</UiButton>
         <template v-if="canRecheck">
           <p>补丁已保存，测试尚未开始。可以重新检查同一份改动，无需再次调用 AI，也不占用新的修复轮次。</p>
           <UiButton v-if="canWrite" variant="primary" @click="act('正在新副本中重新检查原补丁',recheck)">重新检查原补丁</UiButton>
@@ -410,7 +470,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         <p v-else-if="!current && attempt">当前查看的是历史方案，请选择最后一轮继续处理。</p>
         <p v-else-if="task.attempts.length===3 && ['failed','rejected','interrupted'].includes(task.status)">三轮修复均已结束，请查看失败原因后新建任务。</p>
         <p v-else-if="task.status==='validated'">请核对红色删除行和绿色新增行。确认后将在独立副本中运行测试。</p>
-        <p v-else-if="generated && task.status==='review'">辅助检查已完成，请对照改动核实业务行为。</p>
+        <p v-else-if="generated && task.status==='review'">自动测试已完成，请核对实际行为后决定是否应用。</p>
         <p v-else-if="task.status==='review' && !attempt?.local_applied">测试已完成，请确认是否将改动写入本地文件。</p>
         <div class="row"><UiButton v-for="(a,i) in task.attempts" :key="a.attempt_id" size="small"
           :variant="a.attempt_id===attempt?.attempt_id?'primary':'secondary'"
@@ -424,7 +484,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 
           <pre v-if="attempt.diff"><span v-for="(line,i) in attempt.diff.split('\n')" :key="i"
             :class="{ plus:line.startsWith('+'), minus:line.startsWith('-') }">{{ line+'\n' }}</span></pre>
-          <p v-for="c in attempt.checks.filter(c=>!c.passed)" :key="c.name" role="alert">{{ c.message }} {{ c.path }}</p>
+          <p v-for="c in attempt.checks.filter(c=>!c.passed)" :key="c.name" role="alert">{{ c.message }} {{ c.path }}{{ c.line ? ' · 第 '+c.line+' 行' : '' }}</p>
           <details><summary>校验明细 · {{ attempt.checks.length }} 项</summary>
             <p v-for="c in attempt.checks" :key="c.name">{{ c.name }} · {{ c.message }}</p></details>
           </div>
@@ -435,7 +495,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
           <div v-if="attempt && canWrite && current && (task.status==='review' || attempt.local_applied) && run.status==='finished' && run.total>0 && !run.blockers?.length && run.passed===run.total" class="delivery">
             <strong>{{ attempt.local_applied ? '已写入本机工作区 · 未自动提交' : '本地文件尚未修改' }}</strong>
             <p>{{ snapshot.relative_path }} / {{ task.candidates.find(c=>attempt?.impact?.[0]?.startsWith(c.path+':'))?.path || attempt.impact?.[0] }}</p>
-            <p v-if="generated">仅通过辅助检查，请先核对业务行为。</p>
+            <p v-if="generated">测试由平台生成，未覆盖的场景需要人工核对。</p>
             <UiButton v-if="!confirming" variant="primary" @click="confirming=true">{{ attempt.local_applied?'撤销本地修改':'应用到本地仓库' }}</UiButton>
             <div v-else class="row">
               <UiButton variant="primary" @click="act('核对文件并更新本地工作区',localEdit)">{{ attempt.local_applied?'确认撤销':'确认写入文件' }}</UiButton>
@@ -444,22 +504,22 @@ onBeforeUnmount(() => window.clearTimeout(timer))
             <p v-if="attempt.local_applied">源码页展示固定提交。请在本地编辑器中查看最新文件。</p>
           </div>
           <TestFeedback :key="run.run_id" :run="run" :diff="attempt?.diff" :generated="generated"/>
-          <template v-if="Object.keys(targets).length && !generated && canWrite && current && task.status==='review' && !task.publication && run.status==='finished' && run.total>0 && !run.blockers?.length && run.passed===run.total">
+          <template v-if="Object.keys(targets).length && canWrite && current && task.status==='review' && !task.publication && run.status==='finished' && run.total>0 && !run.blockers?.length && run.passed===run.total">
             <h3>可选 · 提交到 GitHub</h3>
             <label>课程仓库与目标分支<select v-model="target" @change="approved=false">
               <option value="">选择已授权目标</option>
               <option v-for="(destination,key) in targets" :key="key" :value="key">{{ key }} · {{ destination }}</option>
             </select></label>
-            <label><input v-model="approved" type="checkbox" /> 我已核对目标、差异和测试，授权创建远端分支及草稿 PR</label>
+            <label><input v-model="approved" type="checkbox" /> 我已核对目标、差异和测试{{ generated ? '，知晓本次仅运行平台生成的测试' : '' }}，授权创建远端分支及草稿 PR</label>
             <UiButton :disabled="!approved||!target" @click="act('正在提交审批',publish)">创建草稿 PR</UiButton>
           </template>
         </div>
         <p v-if="task.publication">发布 · {{ states[task.publication.status] }} {{ task.publication.remote_url }}</p>
-        <details v-if="current && tab==='results' && !generated && (run || task.suites.length)" :open="!!report">
+        <details v-if="current && tab==='results' && (run || task.suites.length)" :open="!!report">
         <summary>评测报告</summary>
-        <p>用于课程验收。填写评测集里对应的样本编号，保存本次结果并生成报告。</p>
+        <p>{{ generated ? '自动测试单独统计，可直接生成报告。样本编号选填。' : '填写评测集里对应的样本编号，保存本次结果并生成报告。' }}</p>
         <div v-if="canWrite" class="row"><select v-model="source" aria-label="样本类型"><option value="historical">真实缺陷</option><option value="seeded">人工植入</option></select>
-          <input v-model="truth" placeholder="样本编号，例如 alpha" /><UiButton :disabled="!truth" @click="act('冻结评测集',exportSuite)">生成评测报告</UiButton></div>
+          <input v-model="truth" placeholder="样本编号，例如 alpha" /><UiButton :disabled="!truth && !generated" @click="act('冻结评测集',exportSuite)">生成评测报告</UiButton></div>
         <UiButton v-for="id in task.suites" :key="id" size="small" @click="act('读取报告',()=>loadReport(id))">{{ id }}</UiButton>
         <article v-if="report"><strong>{{ report.completed }}/{{ report.total_cases }} 例完成 · 测试通过 {{ report.passed }}/{{ report.total }}</strong>
           <p v-for="(m,name) in report.metrics" :key="name">
@@ -477,7 +537,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         <details v-if="tab==='logs'" open><summary>任务编号与操作记录</summary><code>{{ task.task_id }} · 版本 {{ task.version }}</code><code v-for="e in task.events" :key="e">{{ e }}</code></details>
         <details v-if="canWrite && available" :key="latest || 'first'" :open="!latest" class="retry-form">
           <summary v-show="latest">调整方案并重试 · 剩余 {{ 3-task.attempts.length }} 轮</summary>
-          <p>{{ latest ? '先核对目标函数和原有规则，再说明需要修正的行为。' : '核对候选函数与实际问题是否相关，再生成方案。' }}</p>
+          <p>{{ latest ? '先核对目标函数和原有规则，再说明需要修正的行为。' : '已选中首个候选，可直接生成修复方案，也可以换一个位置。' }}</p>
           <div v-for="(c,i) in task.candidates" :key="c.id" class="candidate">
             <label>
               <input v-model="selected" type="radio" name="function" :value="c.id" />
@@ -513,6 +573,9 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 </template>
 
 <style scoped>
+.baseline-error {margin:16px 0;padding:16px;border:1px solid var(--line);border-left:4px solid var(--warning);border-radius:12px;overflow-wrap:anywhere}
+.baseline-error .row {gap:10px;flex-wrap:wrap}
+
 .repair { margin:auto; width:min(1050px,96vw); height:88dvh; padding:0 22px 22px; color:var(--text); background:var(--surface); border:1px solid var(--control-line); border-radius:14px; overflow-wrap:anywhere; font-size:14px; }
 .repair::backdrop { background:rgb(30 45 70 / 22%) }
 .feedback { position:sticky; top:62px; z-index:2; background:var(--surface) !important; border:1px solid #d65d4b }

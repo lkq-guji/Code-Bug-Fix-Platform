@@ -79,7 +79,18 @@ def install_error_handlers(app: FastAPI) -> None:
             return failure(request, ApiError(
                 422, "VALIDATION_ERROR", "请填写授权范围内的相对目录，不能使用绝对路径或上级目录", field=field,
             ))
-        return failure(request, ApiError(422, "VALIDATION_ERROR", "请求参数校验失败", field=field))
+        labels = {"issue":"问题描述", "query":"检索内容", "expected":"预期结果", "stack":"报错信息",
+                  "ref":"分支、标签或提交号", "profile":"测试配置", "diff":"补丁内容", "reason":"重试原因",
+                  "username":"用户名", "password":"密码", "truth_ref":"样本编号", "target":"发布目标"}
+        label = labels.get(str(location[-1]), "提交内容")
+        limit = issue.get("ctx", {}).get("max_length")
+        if isinstance(limit, int):
+            message = f"{label}过长，请缩短到 {limit} 个字符以内。"
+        elif issue["type"] in {"missing", "string_too_short"}:
+            message = f"{label}缺失或过短，请补充后重试。"
+        else:
+            message = f"{label}格式有误，请检查输入内容后重新提交。"
+        return failure(request, ApiError(422, "VALIDATION_ERROR", message, field=field))
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
@@ -98,6 +109,6 @@ def install_error_handlers(app: FastAPI) -> None:
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
         """外层服务器错误处理器直接发送响应，需要补写追踪头。"""
         logger.error("服务异常 request_id=%s type=%s", request.state.request_id, type(exc).__name__)
-        response = failure(request, ApiError(500, "INTERNAL_ERROR", "内部错误，请按请求编号排查"))
+        response = failure(request, ApiError(500, "INTERNAL_ERROR", "服务未能完成操作，请先刷新查看当前状态。如果仍失败，请保留请求编号以便排查。"))
         response.headers["X-Request-Id"] = request.state.request_id
         return response

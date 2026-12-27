@@ -105,7 +105,7 @@ defineExpose({show})
       </div>
     </template>
     <footer v-if="canWrite">
-      <span>{{ scope.auto_profile==='auto_checks' ? '没有项目测试，可生成语法和边界检查。' : '不知道哪里出错？先用测试找线索。' }}</span>
+      <span>{{ scope.auto_profile==='auto_checks' || scope.profile==='auto_checks' ? '平台会自动准备测试，检查语法和可识别的业务规则。' : '不知道哪里出错？先用测试找线索。' }}</span>
       <UiButton variant="primary" @click="page='source'; emit('check')">{{ scope.status==='ready'?'查看检查结果':scope.auto_profile?'准备自动检查':'用测试找问题' }}</UiButton>
     </footer>
   </div>

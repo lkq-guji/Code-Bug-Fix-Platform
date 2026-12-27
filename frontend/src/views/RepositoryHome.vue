@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { ArrowRight, ChevronRight, Folder, GitCommitHorizontal, History, Search, CodeXml, FolderGit2, X } from '@lucide/vue'
+import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { ArrowRight, ChevronDown, ChevronUp, ChevronRight, Folder, GitCommitHorizontal, History, Search, CodeXml, FolderGit2, X } from '@lucide/vue'
 import type { Registration, Workspace } from '../api/workspace'
 import UiButton from '../components/UiButton.vue'
 import UiNotice from '../components/UiNotice.vue'
@@ -22,6 +22,41 @@ const history = computed(() => {
   return props.home.scopes.map(scope => ({ scope, repo: repositories.get(scope.repo_id) }))
 })
 const manual = ref(true)
+const query = ref('')
+const projects = computed(() => Object.entries(props.home.local_repos ?? {}).flatMap(([root,names]) =>
+  names.map(name => ({
+    root, name,
+    plain: props.home.plain_folders?.[root]?.includes(name),
+    sample: props.home.sample?.relative_path === name && props.home.sample.root_key === root,
+  }))
+))
+const filtered = computed(() => {
+  const term = query.value.trim().toLocaleLowerCase()
+  return projects.value.filter(p => (p.root + '/' + p.name).toLocaleLowerCase().includes(term))
+})
+const results = ref<HTMLElement>()
+const above = ref(false)
+const below = ref(false)
+function measure() {
+  const el = results.value
+  above.value = !!el && el.scrollTop > 1
+  below.value = !!el && el.scrollHeight - el.scrollTop > el.clientHeight + 1
+}
+const resize = new ResizeObserver(measure)
+watch(results, el => {
+  resize.disconnect()
+  if (el) resize.observe(el)
+  measure()
+}, { flush:'post' })
+watch(filtered, () => {
+  if (results.value) results.value.scrollTop = 0
+  measure()
+}, { flush:'post' })
+onBeforeUnmount(() => resize.disconnect())
+function pageBy(direction:number) {
+  const el = results.value
+  if (el) el.scrollBy({ top:direction * (el.clientHeight + 2), behavior:'smooth' })
+}
 const recent = ref<HTMLDialogElement>()
 const example = '颜色映射的透明度 alpha 为 50 时，自动导出的 JPEG 切片丢失了半透明效果。'
 const issue = ref(example)
@@ -34,7 +69,7 @@ const issue = ref(example)
   <section class="landing">
     <div aria-hidden="true" class="art"><div><CodeXml /></div><Search /></div>
     <h1>选择代码仓库</h1>
-    <p class="lead">先看懂一个模块，再扫描可疑代码或运行测试找问题。</p>
+    <p class="lead">选择项目，描述问题，定位并修复代码。</p>
     <div v-if="home.sample && canWrite" class="modes" role="group" aria-label="选择项目">
       <button :aria-pressed="manual" :disabled="busy" @click="manual = true">我的仓库</button>
       <button :aria-pressed="!manual" :disabled="busy" @click="manual = false">试用示例</button>
@@ -50,21 +85,38 @@ const issue = ref(example)
       </div>
     </form>
     <section v-else-if="canWrite" class="registration surface">
-      <p v-if="!home.sample" class="repo-help">未找到示例，请检查 target-repos/titiler 和示例测试配置后刷新。</p>
-      <p class="repo-help">选择本机仓库，读取最近一次提交的 Python 代码。</p>
-      <template v-for="(names, root) in home.local_repos" :key="root">
-        <button v-for="name in names" :key="name" class="record local-choice" :disabled="busy"
-          @click="Object.assign(form, {root_key: root, relative_path: name, ref: 'HEAD'}); $emit('register')">
-          <FolderGit2 /><span class="record-body"><strong>{{ name }}</strong>
-          <small v-if="home.sample?.relative_path === name && home.sample.root_key === root">TiTiler 图像切片 · {{ name === 'titiler-alpha' ? '含已知缺陷和回归测试，推荐体验' : '可体验源码分析' }}</small>
-          <small v-else-if="roots.length > 1">{{ root }}</small></span><ChevronRight />
+      <p v-if="!home.sample" class="repo-help">未找到示例。可选择本机项目，或将 TiTiler 放入 target-repos 后刷新。</p>
+      <div class="project-search">
+        <Search aria-hidden="true" />
+        <input type="search" v-model="query" placeholder="搜索项目名称" aria-label="搜索项目名称" autocomplete="off" />
+        <span role="status">{{ query.trim() ? filtered.length + ' / ' : '' }}{{ projects.length }} 个项目</span>
+        <template v-if="above || below">
+          <button aria-label="上一组项目" :disabled="!above" @click="pageBy(-1)"><ChevronUp/></button>
+          <button aria-label="下一组项目" :disabled="!below" @click="pageBy(1)"><ChevronDown/></button>
+        </template>
+      </div>
+      <div v-if="filtered.length" ref="results" @scroll="measure" class="project-list" aria-label="本机项目" role="group">
+        <button v-for="p in filtered" :key="p.root+'/'+p.name" class="record local-choice" :disabled="busy"
+          :title="p.root+'/'+p.name"
+          @click="Object.assign(form, { root_key:p.root, relative_path:p.name, ref:'HEAD' }); $emit('register')">
+          <span class="project-icon" :class="{plain:p.plain}"><Folder v-if="p.plain"/><FolderGit2 v-else/></span>
+          <span class="record-body"><strong>{{ p.name }}</strong>
+            <small v-if="p.plain || p.sample || roots.length > 1">{{ roots.length > 1 ? p.root + ' ' : '' }}{{ p.plain ? '普通文件夹 · 自动建仓' : p.sample ? '图像切片示例' : '' }}</small>
+          </span><ChevronRight />
         </button>
-      </template>
+      </div>
+      <div v-else class="project-empty">
+        <template v-if="query.trim()">没有匹配的项目。<button @click="query=''">清空搜索</button></template>
+        <template v-else>将 Python 项目放入 target-repos 后刷新，或在下方填写相对路径。</template>
+      </div>
+      <p class="repo-help">普通文件夹首次接入时自动创建本地 Git 提交，不上传。已有仓库只读已提交版本。</p>
+      <details class="manual-entry" :open="editVersion || !projects.length">
+        <summary>手动输入路径或指定版本</summary>
       <form class="entry-form" @submit.prevent="$emit('register')">
         <fieldset :disabled="busy || !roots.length">
-          <label class="field">其他仓库的相对路径
+          <label class="field">其他项目的相对路径
             <input v-model.trim="form.relative_path" placeholder="例如 titiler 或 examples/shop" spellcheck="false" required />
-            <small>默认从平台同级的 target-repos 文件夹读取</small>
+            <small>将项目放到平台同级的 target-repos 文件夹，刷新后即可选择</small>
           </label>
           <details :open="editVersion">
             <summary>目录与版本 · {{ form.root_key }} / {{ form.ref }}</summary>
@@ -80,6 +132,7 @@ const issue = ref(example)
           <UiButton variant="primary" type="submit" :disabled="busy || !roots.length">选择模块<ArrowRight /></UiButton>
         </fieldset>
       </form>
+      </details>
       <UiNotice v-if="!roots.length" tone="error">当前账户没有可用的授权根。</UiNotice>
     </section>
     <UiButton v-else @click="recent?.showModal()">查看已有模块</UiButton>

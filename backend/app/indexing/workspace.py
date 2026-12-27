@@ -12,10 +12,11 @@ from app.domain.core import CreateIndex, IndexReceipt, RegisterRepository
 from app.domain.workspace import (
     FilePreview, IndexProgress, Preview, RepositoryView, Sample, ScopeHandoff, ScopeRef, SnapshotRef, Workspace,
 )
-from app.indexing import scope, snapshot
+from app.indexing import scope, snapshot, bootstrap
 from app.indexing.overview import failure_hints
 from app.indexing.python_tree import structure
 from app.runner.contracts import Snapshot
+from app.runner.diagnostics import explain
 from app.storage.requests import WriteKey
 
 # 两人使用同一份演示提交。快捷入口仍要经过普通登记和范围校验。
@@ -46,6 +47,7 @@ class WorkspaceService:
 
     def __init__(self, db: sqlite3.Connection, settings: Settings, roots: list[str]):
         """只开放账户授权名单与当前配置同时出现的根别名。"""
+        self.runtime = None
         self.runner_profiles = {}
         self.runner_roots = {}
         self.db = db  # 当前请求独立连接
@@ -76,15 +78,23 @@ class WorkspaceService:
                                     module=TITILER_MODULE, profile="titiler_rendering")
                     break
         local_repos = {}
+        plain_folders = {}
         if self.settings.local_workspace:
             for key, root in self.roots.items():
                 names = []
+                plain_folders[key] = []
                 try:
                     for folder in root.iterdir():
                         if folder.name.startswith("."):
                             continue
                         try:
-                            snapshot.local_repository(root, folder.name)
+                            candidate = snapshot.local_folder(root, folder.name)
+                            if bootstrap.has_git(candidate):
+                                snapshot.local_repository(root, folder.name)
+                            elif bootstrap.available(root, candidate):
+                                plain_folders[key].append(folder.name)
+                            else:
+                                continue
                         except ApiError:
                             continue
                         names.append(folder.name)
@@ -92,7 +102,7 @@ class WorkspaceService:
                     continue
                 local_repos[key] = sorted(names)
         return Workspace(profiles=profiles, repositories=repositories, scopes=scopes,
-                         sample=sample, local_repos=local_repos)
+                         sample=sample, local_repos=local_repos, plain_folders=plain_folders)
 
     def repository(self, repo_id: str) -> SnapshotRef:
         """对象不存在和不属于当前授权根统一返回 404。"""
@@ -156,6 +166,8 @@ class WorkspaceService:
         profiles = self.settings.profiles
         default = "pytest" if "pytest" in profiles else next(iter(profiles))
         suggested = next((key for key in entries if key not in problems), next(iter(entries), default))
+        if not tests and "auto_checks" in self.runner_profiles and "auto_checks" in profiles:
+            suggested = "auto_checks"
         return RepositoryView(
             **repo.model_dump(), branch=snapshot.branch(folder), file_count=len(tree), test_count=len(tests),
             test_dirs=sorted({str(PurePosixPath(path).parent) for path in tests}),
@@ -170,7 +182,12 @@ class WorkspaceService:
         previous = key.lookup(self.db)
         if previous:
             return self.describe(previous)
-        folder = snapshot.local_repository(self.roots[body.root_key], body.relative_path)
+        root = self.roots[body.root_key]
+        folder = snapshot.local_folder(root, body.relative_path)
+        initialized = False
+        if not bootstrap.has_git(folder):
+            initialized = bootstrap.initialize(root, body.relative_path, body.ref)
+        folder = snapshot.local_repository(root, body.relative_path)
         revision = snapshot.resolve_ref(folder, body.ref)
         changed = snapshot.dirty(folder)
         # 未提交内容只作为状态提示。先检查提交树可读，避免留下无法访问的快照。
@@ -188,7 +205,7 @@ class WorkspaceService:
                 "SELECT repo_id FROM repositories WHERE root_key=? AND relative_path=? AND revision=?", identity,
             ).fetchone()[0]
 
-        return self.describe(key.record(self.db, save))
+        return self.describe(key.record(self.db, save)).model_copy(update={"initialized": initialized})
 
     def config_hash(self, profile: str) -> str:
         """测试入口或规则变化时禁止复用旧的授权范围，防止只读范围被静默扩大。"""
@@ -268,6 +285,22 @@ class WorkspaceService:
             root = self.runner_roots.get(repo.root_key)
             if root and root.resolve() == self.roots[repo.root_key] and "auto_checks" in self.runner_profiles:
                 auto = "auto_tests" if self.describe(repo.repo_id).test_count else "auto_checks"
+        errors = []
+        newer = None
+        if failed:
+            last = self.db.execute(
+                "SELECT run_id,status,exit_code FROM runs WHERE index_id=? AND attempt_id IS NULL ORDER BY rowid DESC LIMIT 1",
+                (index_id,)).fetchone()
+            if self.runtime and last and last["status"] != "finished":
+                errors.append(explain(self.runtime, last["run_id"], last["status"], last["exit_code"]))
+            else:
+                errors.append("上次检查未完成，请核对模块内是否有可解析的 Python 函数和可用的测试入口。")
+            try:
+                head = snapshot.resolve_ref(self.location(repo), "HEAD")
+                if head != repo.revision:
+                    newer = head
+            except ApiError:
+                pass
         hints = {}
         if any(node["outcome"] in {"failed", "error"} for node in nodes):
             names = {r[0].split(".")[-1] for r in self.db.execute(
@@ -277,7 +310,7 @@ class WorkspaceService:
             failure_hints=hints,
             **scope_ref(row).model_dump(), file_count=len(json.loads(row["allowed_paths"])),
             baseline_id=baseline[0] if baseline and row["status"] == "ready" else None,
-            nodes=nodes, errors=["上次未能完成修复前测试。请检查项目依赖和测试路径，再重新运行。"] if failed else [],
+            nodes=nodes, errors=errors, current_head=newer,
             test_problem=problem, auto_profile=auto,
             blocker=BLOCKER if row["status"] == "queued" else None,
         )

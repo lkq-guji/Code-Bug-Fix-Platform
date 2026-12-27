@@ -27,7 +27,7 @@ const title = computed(()=>{
   if (props.run.blockers?.length) return '仍有阻断项，请核对测试结果'
   if (!props.run.total) return '没有可比较的测试'
   if (props.run.passed!==props.run.total) return '部分检查没有通过'
-  return props.generated?'辅助检查全部通过，业务行为仍需核对':'本次项目测试全部通过'
+  return props.generated?'平台生成的测试全部通过，请核对未覆盖的行为':'本次项目测试全部通过'
 })
 // 只对照补丁中真实变更的说明行，不根据测试参数猜测业务断言。
 const rule = computed(()=>{
@@ -49,7 +49,8 @@ function shortName(id:string) {
   <div class="outcome" :class="{bad:run.blockers?.length}" aria-live="polite">
     <h3>{{ title }}</h3>
     <p v-if="run.status==='finished'">修改前通过 <b>{{ original }}/{{ run.total }}</b>　修改后通过 <b>{{ run.passed }}/{{ run.total }}</b></p>
-    <p v-for="message in reasons" :key="message">{{ message }}</p>
+    <p v-if="run.diagnosis">{{ run.diagnosis }}</p>
+    <template v-else><p v-for="message in reasons" :key="message">{{ message }}</p></template>
     <template v-if="run.status==='finished' && broken.length">
       <div v-if="rule" class="rules"><div>原说明<b>{{ rule.before }}</b></div><div>补丁中的说明<b>{{ rule.after }}</b></div></div>
       <p>该补丁未写入本地。请核对新要求是否改变了原有规则。若要修复缺陷，请保留原来合法的输入，并补充可复现的错误。</p>

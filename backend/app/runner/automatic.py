@@ -30,7 +30,38 @@ def boundaries(path, content):
                 yield ".".join(module), fn.name, low, high
 
 
-def prepare_profile(db, ref, repository, tree, name, profile):
+def examples(path, content):
+    """仅接受函数自身的字面量调用和期望值，不执行文档中的表达式。"""
+    parts = PurePosixPath(path.removeprefix("src/")).with_suffix("").parts
+    if not all(part.isidentifier() for part in parts):
+        return
+    try:
+        tree = ast.parse(content)
+    except (SyntaxError, ValueError, RecursionError):
+        return
+    for fn in tree.body:
+        if not isinstance(fn, ast.FunctionDef) or fn.decorator_list:
+            continue
+        doc = (ast.get_docstring(fn) or "")[:4096]
+        cases = []
+        for line, expected in re.findall(r"(?m)^\s*>>>[ \t]+([^\n]+)\n[ \t]*([^\n]+)", doc):
+            try:
+                call = ast.parse(line.strip(), mode="eval").body
+                if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                        and call.func.id == fn.name and not call.keywords):
+                    continue
+                args = tuple(ast.literal_eval(arg) for arg in call.args)
+                value = ast.literal_eval(expected.strip())
+                # JSON 限定可表达的类型，拒绝无穷值及集合等非基础对象。
+                json.dumps([args, value], allow_nan=False)
+            except (ValueError, TypeError, SyntaxError, RecursionError):
+                continue
+            cases.append((args, value))
+        if cases:
+            yield ".".join(parts), fn.name, cases[:10]
+
+
+def prepare_profile(db, ref, repository, tree, name, profile, baseline=None):
     if name not in {"auto_checks", "auto_tests"}:
         return profile
     row = db.execute("SELECT module,allowed_paths FROM indexes_registry WHERE index_id=?", (ref.index_id,)).fetchone()
@@ -50,7 +81,18 @@ def prepare_profile(db, ref, repository, tree, name, profile):
              "def test_syntax(path):", "    compile(Path(path).read_bytes(), path, 'exec')"]
     try:
         for i, path in enumerate(paths):
-            for module, fn, low, high in boundaries(path, (tree / path).read_bytes()):
+            content = (tree / path).read_bytes()
+            for module, fn, cases in examples(path, content):
+                test = f"test_example_{fn}_{i}"
+                if baseline is not None and not any(f"::{test}[" in n.node_id for n in baseline):
+                    continue
+                lines.extend([
+                    f"@pytest.mark.parametrize('args,expected', {cases!r}, ids={list(map(str, range(len(cases))))!r})",
+                    f"def {test}(args, expected):",
+                    f"    check = getattr(importlib.import_module({module!r}), {fn!r})",
+                    "    assert check(*args) == expected",
+                ])
+            for module, fn, low, high in boundaries(path, content):
                 lines.extend([
                     f"@pytest.mark.parametrize('value,valid', {[(low, True), (high, True), (low-1, False), (high+1, False)]!r})",
                     f"def test_{fn}_{i}(value, valid):",

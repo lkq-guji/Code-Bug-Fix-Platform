@@ -2,7 +2,7 @@
 import { inject, type Ref } from 'vue'
 import { reactive, ref, shallowRef } from 'vue'
 import { Search, X, ArrowUpRight } from '@lucide/vue'
-import { discoverRepo, type Hit, api, messageOf, RequestError, type AnalysisQuery, type AnalysisResult } from '../api/workspace'
+import { outsideHit, discoverRepo, type Hit, api, messageOf, RequestError, type AnalysisQuery, type AnalysisResult } from '../api/workspace'
 import UiButton from '../components/UiButton.vue'
 
 const props = defineProps<{ repoId:string; indexId: string; modulePath: string }>()
@@ -32,15 +32,12 @@ async function run(offset = 0) {
     outside.value=undefined
     if (request.mode==='locate') {
       const {matches} = await discoverRepo(props.repoId,request.query)
-      if (matches[0]?.exact && !matches.some(m=>m.exact && m.path.startsWith(props.modulePath+'/'))) {
-        outside.value=matches[0]
-        return
-      }
+      if (!request.stack) outside.value=outsideHit(matches,props.modulePath)
     }
     data.value = await api.analyze(props.indexId, request)
   } catch (reason) {
     error.value = reason instanceof RequestError && reason.code === 'HTTP_ERROR'
-      ? '分析请求失败，请核对后端是否已启动并支持定位预览（0.3.0）。'
+      ? '分析请求失败，请确认后端已启动，且前后端版本一致。'
       : messageOf(reason)
   } finally {
     pending.value = false
@@ -129,7 +126,7 @@ defineExpose({ show, showExample, locate, inspect })
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="outside && form.mode==='locate'">
       <h3>在其他目录中找到 {{ outside.name }}</h3>
-      <p>{{ outside.path }} · 第 {{ outside.line }} 行</p>
+      <p>{{ outside.path }} · 第 {{ outside.line }} 行 · {{ outside.evidence }}</p>
       <UiButton variant="primary" @click="emit('switchScope',outside,issue,form.expected||'')">切换模块并继续定位</UiButton>
     </div>
     <template v-if="data">

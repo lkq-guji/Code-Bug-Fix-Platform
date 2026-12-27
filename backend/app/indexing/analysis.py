@@ -60,7 +60,14 @@ def split_blocks(code: list[str], start: int, node: ast.AST | None) -> list[str]
 
 
 # 仅按通用技术术语补充英文检索词，避免把整条中文描述当成英文标识符。
-VOCAB = {"分页": "pagination page", "翻页": "page pagination", "页码": "page number",
+VOCAB = {"平均": "average mean avg", "均分": "average mean avg", "总分": "total",
+         "成绩": "score grade", "出勤": "attendance", "奖学金": "scholarship",
+         "资格": "eligibility eligible", "审核": "check review", "不及格": "failed",
+         "计算": "calculate compute", "统计": "statistics", "折扣": "discount",
+         "金额": "amount", "价格": "price", "数量": "count", "分数": "score",
+         "登录": "login", "密码": "password", "用户": "user", "搜索": "search",
+         "输出": "output print", "渲染": "render", "删除": "delete remove",
+         "分页": "pagination page", "翻页": "page pagination", "页码": "page number",
          "偏移": "offset", "图像": "image", "图片": "image", "切片": "tile",
          "颜色映射": "colormap", "格式": "format", "透明": "alpha mask", "转换": "convert dtype", "导出": "output",
          "排序": "sort", "筛选": "filter", "超时": "timeout", "请求": "request",

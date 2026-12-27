@@ -17,6 +17,7 @@ from app.runner.comparison import compare_nodes
 from app.runner.contracts import BaselineNode, PatchCheck, Snapshot, TargetSymbol
 from app.runner.automatic import prepare_profile
 from app.runner.errors import RunnerError
+from app.runner.diagnostics import explain
 from app.runner.pytest_runner import (
     ExecutionOutcome,
     _repository_for_snapshot,
@@ -299,7 +300,7 @@ def get_run(run_id: str, *, db: sqlite3.Connection | None = None, runtime: Runne
     connection = db if db is not None else connect(active_runtime.db_path)
     try:
         run = connection.execute(
-            "SELECT run_id,attempt_id,baseline_id,status FROM runs WHERE run_id=?", (run_id,),
+            "SELECT run_id,attempt_id,baseline_id,status,exit_code FROM runs WHERE run_id=?", (run_id,),
         ).fetchone()
         if run is None or run["attempt_id"] is None or run["baseline_id"] is None:
             raise ApiError(404, "RUN_UNKNOWN", "找不到对应测试运行")
@@ -309,6 +310,8 @@ def get_run(run_id: str, *, db: sqlite3.Connection | None = None, runtime: Runne
         for flag in load_outcome_flags(active_runtime, run_id):
             if flag not in detail.blockers:
                 detail.blockers.append(flag)
+        if run["status"] in {"failed", "timed_out", "interrupted"}:
+            detail.diagnosis = explain(active_runtime, run_id, run["status"], run["exit_code"])
         return detail
     except sqlite3.DatabaseError as exc:
         raise ApiError(503, "DATABASE_UNAVAILABLE", "运行记录暂时不可读取", retryable=True) from exc
@@ -472,7 +475,7 @@ def _execute_run(run_id: str, runtime: RunnerRuntime) -> None:
                 try:
                     worktree.create()
                     name = context["profile"]
-                    profile = prepare_profile(db, snapshot, repository, worktree.path, name, runtime.config.profiles[name])
+                    profile = prepare_profile(db, snapshot, repository, worktree.path, name, runtime.config.profiles[name], baseline)
                     checked = run_git(worktree.path, ["apply", "--check", "--whitespace=nowarn", "-"], input_bytes=raw_diff)
                     if checked.returncode != 0:
                         raise RunnerError("PATCH_APPLY_FAILED", "补丁无法在新建运行工作树中应用")

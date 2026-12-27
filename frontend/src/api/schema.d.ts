@@ -579,6 +579,11 @@ export interface components {
             /** Auto Profile */
             auto_profile?: string | null;
             /**
+             * Current Head
+             * @description 测试失败且本地 HEAD 已变化时返回新提交
+             */
+            current_head?: string | null;
+            /**
              * Test Problem
              * @description 运行前检查未通过的原因
              */
@@ -925,6 +930,12 @@ export interface components {
              */
             relative_path: string;
             /**
+             * Initialized
+             * @description 本次接入已自动创建本地首次提交
+             * @default false
+             */
+            initialized: boolean;
+            /**
              * Branch
              * @description 当前工作区分支，分离 HEAD 时为空
              */
@@ -1005,6 +1016,11 @@ export interface components {
              * @description 新增节点
              */
             added_nodes?: components["schemas"]["NodeComparison"][];
+            /**
+             * Diagnosis
+             * @description 运行中断时的原因和建议操作
+             */
+            diagnosis?: string | null;
             /**
              * Blockers
              * @description 阻止提交的原因
@@ -1853,6 +1869,10 @@ export interface components {
          * @description 用户可见的工作区，仅返回已授权的记录。
          */
         Workspace: {
+            /** Plain Folders */
+            plain_folders?: {
+                [key: string]: string[];
+            };
             /** Local Repos */
             local_repos?: {
                 [key: string]: string[];

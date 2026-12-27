@@ -117,7 +117,7 @@ const groups = computed(() => {
   return (['source', 'readonly', 'excluded'] as const).map(access => ({
     access, entries: files.filter(file => file.access === access),
     label: { source: '模块源码', readonly: '只读参考', excluded: '已排除' }[access],
-    prefix: access === 'source' ? scope.module + '/' : '',
+    prefix: access === 'source' && scope.module !== '.' ? scope.module + '/' : '',
   })).filter(group => group.entries.length)
 })
 
@@ -261,7 +261,7 @@ onMounted(() => {
       <div class="project-key">
         <strong class="truncate" :title="snapshot.relative_path">{{ snapshot.relative_path }}</strong>
         <span class="revision" :title="snapshot.revision"><GitCommitHorizontal />{{ snapshot.revision.slice(0, 8) }}</span>
-        <span class="path-divider">/</span><code class="truncate" :title="scope.module">{{ scope.module }}</code>
+        <span class="path-divider">/</span><code class="truncate" :title="scope.module">{{ scope.module === '.' ? '根目录文件' : scope.module }}</code>
       </div>
       <UiButton size="small" @click="guide?.show()">读懂代码</UiButton>
       <UiButton size="small" @click="desk?.show()">修复任务</UiButton>

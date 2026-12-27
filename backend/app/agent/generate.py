@@ -57,7 +57,7 @@ def propose(settings, task, symbol, source, retry, failures, regressions=()):
                        message + "，本轮未生成补丁。" + reason)
     old, new, reason = out["old"], out["new"], out["reason"]
     require(all(isinstance(x, str) for x in (old, new, reason)) and old and block.count(old) == 1
-            and len(new) < 24000 and new != old, "模型未返回唯一有效的原文替换")
+            and len(new) < 24000 and new != old, "模型返回的替换片段与当前函数不唯一匹配，或未产生有效改动。请缩小修改范围后重试。")
     after = lines[:symbol.line_start-1] + block.replace(old, new).splitlines(True) + lines[symbol.line_end:]
     return "".join(difflib.unified_diff(lines, after, "a/"+symbol.path, "b/"+symbol.path)), reason[:400]
 
@@ -70,6 +70,27 @@ def checked_changes(result, diff):
         if re.search(r"\b(import|__import__|import_module|exec|eval)\b", additions):
             checks.append(PatchCheck(name="dependencies", passed=False, message="禁止新增导入或动态加载"))
     return checks
+
+
+def generation_message(exc):
+    if isinstance(exc, ApiError):
+        return exc.message
+    if isinstance(exc, httpx.TimeoutException):
+        return "模型响应超时。请稍后重试，或勾选手动粘贴补丁。"
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if status in {401, 403}:
+            return "模型服务拒绝访问。请核对密钥、模型权限和服务地址。"
+        if status == 429:
+            return "模型服务限流或额度不足。请稍后重试或检查账户额度。"
+        if status == 404:
+            return "找不到模型接口。请核对服务地址和模型名称。"
+        return f"模型服务返回 HTTP {status}。请检查服务状态，或手动粘贴补丁。"
+    if isinstance(exc, httpx.RequestError):
+        return "无法连接模型服务。请检查网络、代理和模型地址。"
+    if isinstance(exc, (json.JSONDecodeError, KeyError, IndexError, TypeError)):
+        return "模型返回的修改方案格式不完整。请重试，或手动粘贴统一差异。"
+    return "未能生成或校验修改。请查看操作记录，确认目标函数和模型配置。"
 
 
 def generate(service, runtime, tid, body, key):
@@ -131,8 +152,7 @@ def generate(service, runtime, tid, body, key):
     except Exception as exc:
         status, note = "failed", "本轮失败，未自动重试"
         kind = exc.code.lower() if isinstance(exc, ApiError) and exc.code in {"RULE_CONFLICT", "INSUFFICIENT_EVIDENCE"} else "generation"
-        checks = [PatchCheck(name=kind, passed=False, message=exc.message if isinstance(exc, ApiError)
-                             else "生成或校验未完成，请检查模型响应、连接与执行配置")]
+        checks = [PatchCheck(name=kind, passed=False, message=generation_message(exc))]
     with db:
         updated = db.execute("""UPDATE tasks SET status=?,version=version+1,finished_at=?
                                 WHERE task_id=? AND status='generating'""",

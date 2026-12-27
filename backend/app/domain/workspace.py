@@ -46,6 +46,7 @@ class Sample(Contract):
 class Workspace(Contract):
     """用户可见的工作区，仅返回已授权的记录。"""
 
+    plain_folders: dict[str, list[str]] = Field(default_factory=dict)
     local_repos: dict[str, list[str]] = Field(default_factory=dict)
     profiles: dict[str, str] = Field(description="测试配置名与中文说明")
     repositories: list[SnapshotRef] = Field(description="按登记顺序倒排的快照")
@@ -63,6 +64,7 @@ class ModuleOption(Contract):
 class RepositoryView(SnapshotRef):
     """API-01 登记后和重新打开快照时使用相同字段。"""
 
+    initialized: bool = Field(default=False, description="本次接入已自动创建本地首次提交")
     branch: str | None = Field(description="当前工作区分支，分离 HEAD 时为空")
     file_count: int = Field(description="提交树中的条目总数")
     test_count: int = Field(description="按 pytest 命名约定识别的测试文件数")
@@ -82,6 +84,7 @@ class IndexProgress(IndexDetail):
     nodes: list[BaselineNode] = Field(default_factory=list, description="已冻结的逐项测试基线")
     failure_hints: dict[str, list[str]] = Field(default_factory=dict)
     auto_profile: str | None = None
+    current_head: str | None = Field(default=None, description="测试失败且本地 HEAD 已变化时返回新提交")
     test_problem: str | None = Field(default=None, description="运行前检查未通过的原因")
     blocker: str | None = Field(description="完整索引暂不可用的原因")
 

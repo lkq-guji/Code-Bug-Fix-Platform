@@ -25,7 +25,7 @@ class Entry:
     size: int  # 字节数，子模块为 0
 
 
-def local_repository(root: Path, relative: str) -> Path:
+def local_folder(root: Path, relative: str, *, repository=False) -> Path:
     """逐层拒绝符号链接、Windows 联接点以及让 Git 回退到父目录的路径。"""
     denied = ApiError(403, "ROOT_DENIED", "仓库不在授权目录内，或路径包含链接")
     parts = relative.split("/")
@@ -35,15 +35,19 @@ def local_repository(root: Path, relative: str) -> Path:
     folder = root
     try:
         # .git 必须是目标目录自己的元数据目录。工作树指针和外部元数据不用于登记。
-        for part in [*parts, ".git"]:
+        for part in (parts + [".git"] if repository else parts):
             folder = folder / part
             if folder.is_symlink() or getattr(folder.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                 raise denied
             if not folder.is_dir() or not folder.resolve(strict=True).is_relative_to(root):
                 raise denied
     except (OSError, RuntimeError) as exc:
-        raise ApiError(422, "REPOSITORY_UNAVAILABLE", "找不到本地 Git 仓库，请核对授权根及相对目录，选择含 .git 目录的仓库根目录") from exc
-    return folder.parent
+        raise ApiError(422, "REPOSITORY_UNAVAILABLE", "找不到本地项目，请确认文件夹仍在授权目录下，核对相对路径后刷新项目列表") from exc
+    return folder.parent if repository else folder
+
+
+def local_repository(root: Path, relative: str) -> Path:
+    return local_folder(root, relative, repository=True)
 
 
 def git(folder: Path, *args: str, data: bytes | None = None, error: ApiError | None = None) -> bytes:
@@ -64,7 +68,7 @@ def git(folder: Path, *args: str, data: bytes | None = None, error: ApiError | N
         )
     except subprocess.CalledProcessError as exc:
         # 原始 Git 错误可能包含本机路径，不能直接返回前端。
-        raise error or ApiError(409, "SNAPSHOT_UNAVAILABLE", "快照不可读取，请确认原始提交仍在本机") from exc
+        raise error or ApiError(409, "SNAPSHOT_UNAVAILABLE", "无法读取固定版本，请确认原提交仍在本机。若已更换仓库，请从首页重新接入") from exc
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ApiError(503, "GIT_UNAVAILABLE", "Git 不可用或读取超时，请检查安装及仓库状态", retryable=True) from exc
     return result.stdout

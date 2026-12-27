@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowRight, Check, ChevronRight, Folder, FolderOpen, GitBranch, GitCommitHorizontal } from '@lucide/vue'
-import {discoverRepo, messageOf, type Repository, type Workspace } from '../api/workspace'
+import {defaultExpected, discoverRepo, messageOf, type Repository, type Workspace } from '../api/workspace'
 import CopyButton from '../components/CopyButton.vue'
 import FilterField from '../components/FilterField.vue'
 import UiButton from '../components/UiButton.vue'
@@ -15,7 +15,7 @@ const props = defineProps<{
   canWrite: boolean
   busy: boolean
 }>()
-const emit = defineEmits<{ freeze: [module: string, profile: string, issue?:string, stack?:string] }>()
+const emit = defineEmits<{ freeze: [module: string, profile: string, issue?:string, stack?:string, expected?:string] }>()
 const term = ref('')
 const issue = ref('')
 const searching = ref(false)
@@ -33,7 +33,7 @@ const modulePath = ref(props.initialModule)
 const profile = ref(props.repo.suggested_profile)
 const testProblem = computed(() => {
   if (props.profiles.auto_checks && (!props.repo.test_entries[profile.value] || props.repo.test_problems[profile.value])) {
-    return props.repo.test_count ? '平台可以自动查找测试入口。' : '没有项目测试。下一步可自动生成辅助检查，不会改动原仓库。'
+    return props.repo.test_count ? '平台可以自动查找测试入口。' : '平台会自动生成测试，在临时副本运行。'
   }
   if (props.repo.test_entries[profile.value]) return props.repo.test_problems[profile.value]
   return props.repo.test_count
@@ -68,9 +68,11 @@ function submit() {
 </script>
 
 <template>
-  <UiNotice v-if="repo.dirty" tone="warning">工作区有未提交改动或未跟踪文件，预览仅包含已提交的版本。</UiNotice>
+  <UiNotice v-if="repo.initialized">已创建本地 Git 版本 {{ repo.revision.slice(0, 8) }}，包含 {{ repo.file_count }} 个文件。未上传到远端。{{ repo.dirty ? '未纳入的文件仍保留在原目录。' : '' }}</UiNotice>
+  <UiNotice v-else-if="repo.dirty" tone="warning">工作区有未提交改动或未跟踪文件，预览仅包含已提交的版本。</UiNotice>
   <section v-if="canWrite" class="repo-search surface">
     <h2>遇到了什么问题？</h2>
+    <p>直接说发生了什么，最好带上输入和想要的结果。系统会跨目录查找相关代码，无需知道文件名或函数名。</p>
     <form @submit.prevent="search">
       <input v-model.trim="issue" maxlength="4000" :disabled="searching" @input="results=undefined" placeholder="描述现象或输入函数名，例如半透明图片导出 JPEG 后丢失透明度" aria-label="全仓库问题描述"/>
       <UiButton type="submit" variant="primary" :busy="searching" :disabled="!issue">全仓库定位</UiButton>
@@ -78,15 +80,21 @@ function submit() {
     <p v-if="failure" role="alert">{{ failure }}</p>
     <template v-if="results">
       <p>只读分析了 {{ results.scanned }} 个 Python 文件 · 跳过 {{ results.skipped }} 个
-        {{ results.matches.length?' · 选择一个结果，仅在该目录继续定位':' · 未找到相关函数，请补充关键词' }}</p>
-      <button v-for="hit in results.matches.slice(0,3)" :key="hit.path+hit.line" class="hit" :disabled="busy"
+        {{ results.matches.length?' · 点击候选可先查看源码':' · 暂未找到匹配，试试输入操作步骤、实际结果或原始报错' }}</p>
+      <div v-if="results.matches[0]" class="suggestion">
+        <span>建议先检查 {{ results.matches[0].path }} · 第 {{ results.matches[0].line }} 行</span>
+        <UiButton variant="primary" :disabled="busy" @click="emit('freeze',results.matches[0].module,profile,issue,results.matches[0].path+':'+results.matches[0].line,defaultExpected)">按推荐位置开始修复</UiButton>
+      </div>
+      <button v-for="hit in results.matches" :key="hit.path+hit.line" class="hit" :disabled="busy"
         @click="emit('freeze',hit.module,profile,issue,hit.path+':'+hit.line)">
         <strong>{{ hit.name }}</strong><span>{{ hit.path }} · {{ hit.line }}</span>
-        <small>{{ hit.exact?'函数名匹配':hit.hits.slice(0,4).join(' · ') }}</small><ArrowRight/>
+        <small>{{ hit.exact?'函数名匹配':hit.evidence }}</small><ArrowRight/>
       </button>
     </template>
     <p v-else>不知道具体问题？从下方选择目录，直接阅读代码或运行测试。</p>
   </section>
+  <details :open="!results" class="manual">
+    <summary>手动选择目录、阅读源码或运行测试</summary>
   <div class="scope-surface surface">
     <div class="snapshot-summary">
       <div class="repo-identity">
@@ -113,7 +121,7 @@ function submit() {
           <button v-for="item in filtered" :key="item.path" :disabled="!canWrite || busy"
             :aria-pressed="item.path === modulePath" :title="item.path" @click="modulePath = item.path">
             <FolderOpen v-if="item.path === modulePath" /><Folder v-else />
-            <code>{{ item.path }}</code>
+            <code>{{ item.path === '.' ? '根目录文件' : item.path }}</code>
             <span class="file-total">{{ item.count }}</span>
             <Check v-if="item.path === modulePath" class="check-mark" />
           </button>
@@ -128,7 +136,7 @@ function submit() {
         <h2>范围确认</h2>
         <div class="selected-module">
           <div class="property">选定模块</div>
-          <code class="chosen">{{ modulePath || '请先选择一个源码目录' }}</code>
+          <code class="chosen">{{ modulePath === '.' ? '根目录文件' : modulePath || '请先选择一个源码目录' }}</code>
           <p v-if="selected" class="selected-count">{{ selected.count }} 个候选源文件</p>
         </div>
         <label v-if="Object.keys(repo.test_entries).length" class="field">用于验证修复的测试
@@ -153,14 +161,23 @@ function submit() {
       </form>
     </div>
   </div>
+</details>
 </template>
 
 <style scoped>
+.manual summary {cursor:pointer;padding:12px 0;font-weight:600}
+.suggestion {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere;margin:18px 0}
+.suggestion span {flex:1 1 240px}
 .repo-search {margin-bottom:18px;padding:22px 26px}
 .repo-search form {display:grid;grid-template-columns:1fr 140px;gap:12px;margin-top:14px}
-.repo-search input {height:46px;padding:0 16px;background:#f6f8fb;border-radius:12px;border:1px solid #dde4ed;font-size:15px}
+.repo-search input {height:46px;padding:0 16px;min-width:0;color:inherit;background:transparent;border-radius:12px;border:1px solid #dde4ed;font-size:15px}
 .repo-search p {color:var(--secondary);font-size:14px;margin:14px 0 0}
 .hit {width:100%;display:grid;grid-template-columns:22% 1fr 24% 24px;align-items:center;text-align:left;padding:14px;gap:8px;border-radius:12px;overflow-wrap:anywhere}
-.hit:hover,.hit:first-of-type {background:#eef6ff;color:#0066cc}
+.hit:hover,.hit:first-of-type {background:rgba(35,135,235,.12);color:inherit}
 .hit:first-of-type{margin-top:12px}
+@media(max-width:720px){
+  .repo-search form,.hit{grid-template-columns:1fr}
+  .hit svg{display:none}
+  .repo-search{padding:16px}
+}
 </style>
